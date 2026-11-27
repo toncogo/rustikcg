@@ -17,6 +17,17 @@ if (jwtSecret.length < 32 || tokenPepper.length < 32) {
   );
 }
 
+const jwtMfaSecret = required("JWT_MFA_SECRET", process.env.JWT_MFA_SECRET);
+const otpHmacSecret = required("OTP_HMAC_SECRET", process.env.OTP_HMAC_SECRET);
+const totpKey = required("TOTP_ENCRYPTION_KEY", process.env.TOTP_ENCRYPTION_KEY);
+
+if (jwtMfaSecret.length < 32 || jwtMfaSecret === jwtSecret || otpHmacSecret.length < 32) {
+  throw new Error("JWT_MFA_SECRET deve ser diferente de JWT_SECRET, e JWT_MFA_SECRET e OTP_HMAC_SECRET devem ter pelo menos 32 caracteres.");
+}
+if (!/^[0-9a-f]{64}$/iu.test(totpKey)) {
+  throw new Error("TOTP_ENCRYPTION_KEY deve conter 64 caracteres hexadecimais.");
+}
+
 const jwtExpiresIn = process.env.JWT_EXPIRES_IN || "1h";
 
 if (!/^[1-9][0-9]*(s|m|h|d)$/u.test(jwtExpiresIn)) {
@@ -77,6 +88,9 @@ const env = {
   port: Number(process.env.PORT || 8000),
   appOrigin,
   jwtSecret,
+  jwtMfaSecret,
+  otpHmacSecret,
+  totpEncryptionKey: Buffer.from(totpKey, "hex"),
   jwtExpiresIn,
   tokenPepper,
   cookieName: process.env.AUTH_COOKIE_NAME || "rustikcg_session",

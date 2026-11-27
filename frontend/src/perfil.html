@@ -193,6 +193,45 @@
                             <button class="btn-outline-rustik" type="button">ALTERAR SENHA</button>
                         </div>
                     </div>
+                    <section class="mfa-settings" aria-labelledby="mfaHeading">
+                        <div class="panel-section-heading">
+                            <h3 id="mfaHeading">AUTENTICAÇÃO EM DOIS FATORES</h3>
+                        </div>
+                        <p id="mfaStatus" role="status">Carregando configuração…</p>
+                        <form class="auth-form" id="mfaMethodForm" hidden>
+                            <div class="form-field">
+                                <label for="mfaMethod">MÉTODO</label>
+                                <select id="mfaMethod" name="method" aria-describedby="mfaEmailNotice" required>
+                                    <option value="" disabled>Selecione um método</option>
+                                    <option value="NONE">Desativar</option>
+                                    <option value="EMAIL">Código por e-mail</option>
+                                    <option value="TOTP">Aplicativo autenticador</option>
+                                </select>
+                                <p id="mfaEmailNotice" hidden>Confirme seu e-mail para habilitar o código por e-mail.</p>
+                            </div>
+                            <div class="form-field">
+                                <label for="mfaPassword">SENHA ATUAL</label>
+                                <input id="mfaPassword" name="password" type="password" autocomplete="current-password" maxlength="128" required>
+                            </div>
+                            <button class="btn-rustik-primary" type="submit">CONTINUAR</button>
+                        </form>
+                        <form class="auth-form" id="mfaConfirmForm" hidden>
+                            <p>Escaneie o QR code no aplicativo autenticador ou digite a chave manualmente.</p>
+                            <img id="mfaQr" alt="QR code para configurar o autenticador" width="200" height="200">
+                            <div class="form-field">
+                                <label for="mfaManualKey">CHAVE MANUAL</label>
+                                <input id="mfaManualKey" type="text" readonly autocomplete="off">
+                                <button class="btn-outline-rustik" id="mfaCopy" type="button">COPIAR CHAVE</button>
+                            </div>
+                            <div class="form-field">
+                                <label for="mfaCode">CÓDIGO DO APLICATIVO</label>
+                                <input id="mfaCode" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+                            </div>
+                            <button class="btn-rustik-primary" type="submit">ATIVAR AUTENTICADOR</button>
+                            <button class="btn-outline-rustik" id="mfaCancel" type="button">VOLTAR</button>
+                        </form>
+                        <p class="login-feedback" id="mfaFeedback" role="status" aria-live="polite" hidden></p>
+                    </section>
                 </div>
 
                 <div class="dashboard-panel" id="historyPanel">
@@ -239,8 +278,9 @@
         </div>
     </footer>
 
-    <script src="assets/js/api.js"></script>
+    <script src="assets/js/api.js?v=mfa"></script>
     <script src="assets/js/script.js"></script>
     <script src="assets/js/header-auth.js?v=panel-only"></script>
+    <script src="assets/js/mfa-settings.js"></script>
 </body>
 </html>

@@ -68,5 +68,21 @@
     return Object.fromEntries(new FormData(form).entries());
   }
 
-  window.RustikApi = { request, showMessage, showError, clearMessage, formObject };
+  const twoFactor = {
+    verifyLogin: (mfaToken, code) => request('/api/auth/login/2fa', {
+      method: 'POST', body: { mfaToken, code }
+    }),
+    status: () => request('/api/auth/2fa/status'),
+    changeMethod: (method, password) => request('/api/auth/2fa/method', {
+      method: 'PATCH', body: { method, password }
+    }),
+    setupTotp: (password) => request('/api/auth/2fa/totp/setup', {
+      method: 'POST', body: { password }
+    }),
+    confirmTotp: (code) => request('/api/auth/2fa/totp/confirm', {
+      method: 'POST', body: { code }
+    })
+  };
+
+  window.RustikApi = { request, showMessage, showError, clearMessage, formObject, twoFactor };
 })();

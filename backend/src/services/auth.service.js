@@ -1,6 +1,8 @@
 const argon2 = require('argon2');
 const jwt = require('jsonwebtoken');
 const pool = require('../config/database');
+const withTransaction = require('../utils/with-transaction');
+const mfa = require('./mfa.service');
 const env = require('../config/env');
 const HttpError = require('../utils/http-error');
 const { hashToken, issueToken } = require('./token.service');
@@ -21,21 +23,6 @@ function getDummyPasswordHash() {
     dummyPasswordHashPromise = argon2.hash('rustikcg-dummy-login-password', ARGON2_OPTIONS);
   }
   return dummyPasswordHashPromise;
-}
-
-async function withTransaction(work) {
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    const result = await work(client);
-    await client.query('COMMIT');
-    return result;
-  } catch (error) {
-    await client.query('ROLLBACK').catch(() => {});
-    throw error;
-  } finally {
-    client.release();
-  }
 }
 
 async function deliverToken(message) {
@@ -70,7 +57,7 @@ async function register(input) {
     }
     if (!user || user.email_verified) return null;
 
-    const token = await issueToken(client, user.id, 'EMAIL_VERIFICATION');
+    const { token } = await issueToken(client, user.id, 'EMAIL_VERIFICATION');
     return { to: user.email, name: user.name, token, type: 'EMAIL_VERIFICATION' };
   });
 
@@ -92,20 +79,28 @@ async function login(input) {
     throw new HttpError(403, 'EMAIL_NOT_VERIFIED', 'Confirme seu e-mail antes de entrar. Você pode reenviar o código na tela de confirmação.');
   }
 
-  const delivery = await withTransaction(async (client) => {
-    const locked = await client.query(
-      'SELECT id, name, email, email_verified FROM users WHERE id = $1 FOR UPDATE',
-      [user.id]
-    );
-    const currentUser = locked.rows[0];
+  const challenge = await withTransaction(async (client) => {
+    const currentUser = await mfa.lockUser(client, user.id);
     if (!currentUser || !currentUser.email_verified) {
       throw new HttpError(403, 'EMAIL_NOT_VERIFIED', 'Confirme seu e-mail antes de entrar.');
     }
-    const token = await issueToken(client, currentUser.id, 'LOGIN_OTP');
-    return { to: currentUser.email, name: currentUser.name, token, type: 'LOGIN_OTP' };
+    const method = currentUser.two_factor_method;
+    if (method === 'NONE') return { sessionJwt: createSessionJwt(currentUser) };
+
+    if (method === 'EMAIL') {
+      const { id, token } = await issueToken(client, currentUser.id, 'LOGIN_OTP');
+      return {
+        method,
+        mfaToken: mfa.signChallenge(currentUser.id, method, id),
+        delivery: { to: currentUser.email, name: currentUser.name, token, type: 'LOGIN_OTP' }
+      };
+    }
+    return { method, mfaToken: mfa.signChallenge(currentUser.id, method) };
   });
 
-  await deliverToken(delivery);
+  if (challenge.delivery) await deliverToken(challenge.delivery);
+  const { sessionJwt, method, mfaToken } = challenge;
+  return { sessionJwt, method, mfaToken };
 }
 
 async function consumeToken(email, type, suppliedToken) {
@@ -115,7 +110,7 @@ async function consumeToken(email, type, suppliedToken) {
       [email]
     );
     const user = userResult.rows[0];
-    if (!user || (type === 'LOGIN_OTP' && !user.email_verified)) return { invalid: true };
+    if (!user) return { invalid: true };
 
     const tokenHash = hashToken(user.id, type, suppliedToken);
     const tokenResult = await client.query(
@@ -172,11 +167,18 @@ function createSessionJwt(user) {
 }
 
 async function verifyLogin(input) {
-  const result = await consumeToken(input.email, 'LOGIN_OTP', input.token);
-  if (result.invalid) {
-    throw new HttpError(400, 'TOKEN_INVALID', INVALID_TOKEN_MESSAGE);
-  }
-  return createSessionJwt(result.user);
+  const challenge = mfa.verifyChallenge(input.mfaToken);
+  const result = await withTransaction(async (client) => {
+    const user = await mfa.lockUser(client, challenge.sub);
+    if (!user || !user.email_verified || user.two_factor_method !== challenge.method) return null;
+
+    const valid = challenge.method === 'EMAIL'
+      ? await mfa.verifyEmailOtp(client, user.id, challenge.otpId, input.code)
+      : await mfa.verifyTotpLogin(client, user.id, input.code);
+    return valid ? user : null;
+  });
+  if (!result) throw new HttpError(401, 'MFA_CODE_INVALID', INVALID_TOKEN_MESSAGE);
+  return createSessionJwt(result);
 }
 
 async function resendToken(input) {
@@ -188,24 +190,19 @@ async function resendToken(input) {
     const user = userResult.rows[0];
     if (!user) return null;
     if (input.type === 'EMAIL_VERIFICATION' && user.email_verified) return null;
-    if (input.type === 'LOGIN_OTP' && !user.email_verified) return null;
 
     const latest = await client.query(
-      'SELECT id, created_at, used_at, expires_at FROM auth_tokens ' +
+      'SELECT created_at FROM auth_tokens ' +
       'WHERE user_id = $1 AND type = $2 ORDER BY created_at DESC LIMIT 1 FOR UPDATE',
       [user.id, input.type]
     );
     const prior = latest.rows[0];
 
-    if (input.type === 'LOGIN_OTP' &&
-        (!prior || prior.used_at || new Date(prior.expires_at).getTime() <= Date.now())) {
-      return null;
-    }
     if (prior && new Date(prior.created_at).getTime() > Date.now() - 60 * 1000) {
       return null;
     }
 
-    const token = await issueToken(client, user.id, input.type);
+    const { token } = await issueToken(client, user.id, input.type);
     return { to: user.email, name: user.name, token, type: input.type };
   });
 

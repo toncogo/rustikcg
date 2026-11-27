@@ -1,8 +1,10 @@
 const authService = require('../services/auth.service');
+const mfa = require('../services/mfa.service');
 const env = require('../config/env');
 const {
   validateRegistration,
   validateLogin,
+  validateMfa,
   validateEmailToken,
   validateResend
 } = require('../utils/validation');
@@ -21,22 +23,26 @@ async function verifyEmail(req, res) {
 }
 
 async function login(req, res) {
-  await authService.login(validateLogin(req.body));
-  res.status(200).json({
-    status: 'OTP_REQUIRED',
-    message: 'Enviamos um código de acesso para o e-mail cadastrado.'
-  });
+  const { sessionJwt, method, mfaToken } = await authService.login(validateLogin(req.body));
+  res.set('Cache-Control', 'no-store');
+  if (sessionJwt) return sendSession(res, sessionJwt);
+  res.status(200).json({ requires2FA: true, method, mfaToken });
 }
 
 async function verifyLogin(req, res) {
-  const sessionJwt = await authService.verifyLogin(validateEmailToken(req.body));
+  const sessionJwt = await authService.verifyLogin(validateMfa(req.body, 'login'));
+  res.set('Cache-Control', 'no-store');
+  sendSession(res, sessionJwt);
+}
+
+function sendSession(res, sessionJwt) {
   res.cookie(env.cookieName, sessionJwt, {
     httpOnly: true,
     sameSite: 'lax',
     secure: env.nodeEnv === 'production',
     path: '/'
   });
-  res.status(200).json({ status: 'AUTHENTICATED', message: 'Acesso confirmado.' });
+  res.status(200).json({ requires2FA: false, status: 'AUTHENTICATED', message: 'Acesso confirmado.' });
 }
 
 async function resendToken(req, res) {
@@ -57,4 +63,26 @@ function logout(req, res) {
   res.status(200).json({ status: 'SIGNED_OUT', message: 'Sessão encerrada.' });
 }
 
-module.exports = { register, verifyEmail, login, verifyLogin, resendToken, logout };
+async function status(req, res) {
+  res.set('Cache-Control', 'no-store').json(await mfa.status(req.auth.userId));
+}
+
+async function changeMethod(req, res) {
+  await mfa.changeMethod(req.auth.userId, validateMfa(req.body, 'method'));
+  res.json(await mfa.status(req.auth.userId));
+}
+
+async function setupTotp(req, res) {
+  const setup = await mfa.setupTotp(req.auth.userId, validateMfa(req.body, 'setup'));
+  res.set('Cache-Control', 'no-store').json(setup);
+}
+
+async function confirmTotp(req, res) {
+  await mfa.confirmTotp(req.auth.userId, validateMfa(req.body, 'confirm'));
+  res.json(await mfa.status(req.auth.userId));
+}
+
+module.exports = {
+  register, verifyEmail, login, verifyLogin, resendToken, logout,
+  status, changeMethod, setupTotp, confirmTotp
+};

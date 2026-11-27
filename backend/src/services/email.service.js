@@ -30,7 +30,7 @@ async function sendTokenEmail({ to, name, token, type }) {
   const verification = type === 'EMAIL_VERIFICATION';
   const subject = verification ? 'Confirme seu e-mail — RustikCG' : 'Seu código de acesso — RustikCG';
   const purpose = verification ? 'confirmar seu cadastro' : 'concluir seu acesso';
-  const minutes = verification ? 15 : 10;
+  const minutes = verification ? 15 : 5;
   const safeName = escapeHtml(name || 'Olá');
   const text = (name || 'Olá') + ', use o código ' + token + ' para ' + purpose +
     '. Ele expira em ' + minutes + ' minutos. Se você não solicitou, ignore esta mensagem.';

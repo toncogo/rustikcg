@@ -17,9 +17,20 @@ CREATE TABLE IF NOT EXISTS users (
   role VARCHAR(16) NOT NULL DEFAULT 'USER'
     CHECK (role IN ('USER', 'ADMIN')),
   email_verified BOOLEAN NOT NULL DEFAULT FALSE,
+  two_factor_method VARCHAR(16) NOT NULL DEFAULT 'NONE'
+    CONSTRAINT users_two_factor_method_check CHECK (two_factor_method IN ('NONE', 'EMAIL', 'TOTP')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CONSTRAINT users_email_lowercase CHECK (email = LOWER(email))
+);
+
+CREATE TABLE IF NOT EXISTS user_totp (
+  user_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  secret_enc TEXT NOT NULL,
+  last_step BIGINT,
+  verified_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE TABLE IF NOT EXISTS auth_tokens (

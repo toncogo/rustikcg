@@ -161,7 +161,7 @@ function validateResend(body) {
     email: normalizeEmail(body.email, errors),
     type: typeof body.type === 'string' ? body.type : ''
   };
-  if (!['EMAIL_VERIFICATION', 'LOGIN_OTP'].includes(value.type)) {
+  if (value.type !== 'EMAIL_VERIFICATION') {
     errors.type = 'Tipo de token inválido.';
   }
   return finish(errors, value);
@@ -206,7 +206,37 @@ function validateProfile(body) {
   return finish(errors, value);
 }
 
+function validateMfa(body, action) {
+  requireBody(body);
+  const allowed = {
+    login: ['mfaToken', 'code'],
+    method: ['method', 'password'],
+    setup: ['password'],
+    confirm: ['code']
+  }[action];
+  rejectUnknown(body, new Set(allowed));
+  const errors = {};
+  const value = {};
+  for (const field of allowed) {
+    value[field] = typeof body[field] === 'string' ? body[field] : '';
+  }
+  if (allowed.includes('code') && !/^[0-9]{6}$/u.test(value.code)) {
+    errors.code = 'Informe um código de seis dígitos.';
+  }
+  if (allowed.includes('password') && (!value.password || value.password.length > 128)) {
+    errors.password = 'Informe a senha atual.';
+  }
+  if (allowed.includes('method') && !['NONE', 'EMAIL'].includes(value.method)) {
+    errors.method = 'Selecione um método válido.';
+  }
+  if (action === 'login' && (!value.mfaToken || value.mfaToken.length > 2048)) {
+    errors.mfaToken = 'Volte ao login para iniciar a verificação.';
+  }
+  return finish(errors, value);
+}
+
 module.exports = {
+  validateMfa,
   validateRegistration,
   validateLogin,
   validateEmailToken,
