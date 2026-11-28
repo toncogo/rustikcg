@@ -14,17 +14,15 @@
     const submit = form.querySelector('button[type="submit"]');
     submit.disabled = true;
     try {
-      await RustikApi.request('/api/auth/verify-email', {
+      const response = await RustikApi.request('/api/auth/verify-email', {
         method: 'POST',
         body: {
           email: emailInput.value.trim().toLowerCase(),
           token: form.elements.token.value.trim()
         }
       });
-      RustikApi.showMessage(message, 'E-mail confirmado. Você já pode entrar.', 'success');
-      form.hidden = true;
-      resend.hidden = true;
       sessionStorage.removeItem('rustikcg_email');
+      window.location.replace(response.authenticated ? '/profile.html' : '/login.html');
     } catch (error) {
       RustikApi.showError(message, error);
     } finally {

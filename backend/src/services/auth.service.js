@@ -38,24 +38,40 @@ async function register(input) {
   const passwordHash = await argon2.hash(input.password, ARGON2_OPTIONS);
 
   const delivery = await withTransaction(async (client) => {
+    // Registering the same identifier concurrently must not bypass the duplicate check.
+    const phoneDigits = input.phone.replace(/[^0-9]/gu, '');
+    const phoneKey = phoneDigits.replace(/^55(?=[0-9]{10,11}$)/u, '');
+    const registrationKeys = ['email:' + input.email, 'cpf:' + input.cpf, 'phone:' + phoneKey];
+    await client.query(
+      'SELECT pg_advisory_xact_lock(hash_key) FROM (' +
+      'SELECT DISTINCT hashtextextended(key, 0) AS hash_key FROM unnest($1::text[]) AS key ORDER BY hash_key' +
+      ') AS registration_locks',
+      [registrationKeys]
+    );
+
+    const { rows: [existing] } = await client.query(
+      'SELECT EXISTS (SELECT 1 FROM users WHERE email = $1) AS email, ' +
+      'EXISTS (SELECT 1 FROM users WHERE cpf = $2) AS cpf, ' +
+      "EXISTS (SELECT 1 FROM users WHERE regexp_replace(regexp_replace(phone, '[^0-9]', '', 'g'), " +
+      "'^55(?=[0-9]{10,11}$)', '') = $3) AS phone",
+      [input.email, input.cpf, phoneKey]
+    );
+    const fields = {};
+    if (existing.email) fields['E-mail'] = 'Este e-mail já está em uso.';
+    if (existing.phone) fields.Telefone = 'Este telefone já está em uso.';
+    if (existing.cpf) fields.CPF = 'Este CPF já está em uso.';
+    if (Object.keys(fields).length) {
+      throw new HttpError(409, 'REGISTRATION_CONFLICT', 'Já existe uma conta com os dados informados.', { fields });
+    }
+
     const inserted = await client.query(
       'INSERT INTO users (name, email, password_hash, phone, city, state, address, profession, cpf, birth_date) ' +
       'VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) ' +
-      'ON CONFLICT (email) DO NOTHING ' +
-      'RETURNING id, name, email, email_verified',
+      'RETURNING id, name, email',
       [input.name, input.email, passwordHash, input.phone, input.city, input.state, input.address,
         input.profession, input.cpf, input.birth_date]
     );
-
-    let user = inserted.rows[0];
-    if (!user) {
-      const existing = await client.query(
-        'SELECT id, name, email, email_verified FROM users WHERE email = $1 FOR UPDATE',
-        [input.email]
-      );
-      user = existing.rows[0];
-    }
-    if (!user || user.email_verified) return null;
+    const user = inserted.rows[0];
 
     const { token } = await issueToken(client, user.id, 'EMAIL_VERIFICATION');
     return { to: user.email, name: user.name, token, type: 'EMAIL_VERIFICATION' };
@@ -103,14 +119,15 @@ async function login(input) {
   return { sessionJwt, method, mfaToken };
 }
 
-async function consumeToken(email, type, suppliedToken) {
+async function consumeEmailVerification(email, suppliedToken) {
+  const type = 'EMAIL_VERIFICATION';
   return withTransaction(async (client) => {
     const userResult = await client.query(
-      'SELECT id, name, email, role, email_verified FROM users WHERE email = $1 FOR UPDATE',
+      'SELECT id, role, email_verified, two_factor_method FROM users WHERE email = $1 FOR UPDATE',
       [email]
     );
     const user = userResult.rows[0];
-    if (!user) return { invalid: true };
+    if (!user || user.email_verified) return { invalid: true };
 
     const tokenHash = hashToken(user.id, type, suppliedToken);
     const tokenResult = await client.query(
@@ -137,19 +154,17 @@ async function consumeToken(email, type, suppliedToken) {
       'UPDATE auth_tokens SET used_at = NOW() WHERE id = $1 AND used_at IS NULL',
       [tokenResult.rows[0].id]
     );
-    if (type === 'EMAIL_VERIFICATION') {
-      await client.query('UPDATE users SET email_verified = TRUE WHERE id = $1', [user.id]);
-      user.email_verified = true;
-    }
+    await client.query('UPDATE users SET email_verified = TRUE WHERE id = $1', [user.id]);
     return { invalid: false, user };
   });
 }
 
 async function verifyEmail(input) {
-  const result = await consumeToken(input.email, 'EMAIL_VERIFICATION', input.token);
+  const result = await consumeEmailVerification(input.email, input.token);
   if (result.invalid) {
     throw new HttpError(400, 'TOKEN_INVALID', INVALID_TOKEN_MESSAGE);
   }
+  return result.user.two_factor_method === 'NONE' ? createSessionJwt(result.user) : null;
 }
 
 function createSessionJwt(user) {

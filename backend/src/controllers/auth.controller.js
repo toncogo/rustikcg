@@ -18,8 +18,14 @@ async function register(req, res) {
 }
 
 async function verifyEmail(req, res) {
-  await authService.verifyEmail(validateEmailToken(req.body));
-  res.status(200).json({ status: 'EMAIL_VERIFIED', message: 'E-mail confirmado. Você já pode entrar.' });
+  const sessionJwt = await authService.verifyEmail(validateEmailToken(req.body));
+  res.set('Cache-Control', 'no-store');
+  if (sessionJwt) setSessionCookie(res, sessionJwt);
+  res.status(200).json({
+    status: 'EMAIL_VERIFIED',
+    authenticated: Boolean(sessionJwt),
+    message: 'E-mail confirmado.'
+  });
 }
 
 async function login(req, res) {
@@ -35,13 +41,17 @@ async function verifyLogin(req, res) {
   sendSession(res, sessionJwt);
 }
 
-function sendSession(res, sessionJwt) {
+function setSessionCookie(res, sessionJwt) {
   res.cookie(env.cookieName, sessionJwt, {
     httpOnly: true,
     sameSite: 'lax',
     secure: env.nodeEnv === 'production',
     path: '/'
   });
+}
+
+function sendSession(res, sessionJwt) {
+  setSessionCookie(res, sessionJwt);
   res.status(200).json({ requires2FA: false, status: 'AUTHENTICATED', message: 'Acesso confirmado.' });
 }
 

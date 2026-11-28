@@ -10,7 +10,7 @@
   function finishLogin() {
     mfaToken = undefined;
     codeForm.reset();
-    window.location.replace('perfil.html');
+    window.location.replace('profile.html');
   }
 
   window.addEventListener('pageshow', async () => {

@@ -24,17 +24,19 @@
 
     async function loadSession() {
         try {
-            await api.request('/api/users/me');
+            await api.request('/api/users/me', {
+                headers: { 'Cache-Control': 'no-cache, no-store' }
+            });
         } catch (error) {
             if (error.status === 401 && sidebarLogout) window.location.replace('login.html');
             return;
         }
 
         panelLinks.forEach((link) => {
-            link.href = 'perfil.html';
+            link.href = 'profile.html';
         });
     }
 
     if (sidebarLogout) sidebarLogout.addEventListener('click', logout);
-    loadSession();
+    window.addEventListener('pageshow', loadSession);
 })();
