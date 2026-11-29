@@ -66,3 +66,21 @@
   - Operate strictly within the current worktree (`PWD`); never read or write outside it (`../`).
   - Do not edit shared root files (`docker-compose*.yml`, `frontend/nginx.conf`, `.env.example`, root `AGENTS.md`) from a scoped frontend/backend worktree—document any needed changes in your final response instead.
   - Restrict Git operations to **local commits on the current branch only**. Never run `git merge`, `git rebase`, `git push`, `git push --force`, `git reset --hard`, `git clean -fd`, or switch branches; integration and PRs are handled manually by the maintainer.
+
+## Administrative API and Desktop Clients
+
+- **Administrator accounts:** Use an application account with the `ADMIN` role. Register the account through the standard flow, verify its email, and enable email or authenticator-based two-factor authentication (2FA). Provision the first administrator through a controlled database update, with session invalidation. Use the administrative API for subsequent grants and revocations. Keep account credentials and environment-specific identifiers out of the repository.
+- **Desktop authentication:** Submit credentials to `POST /api/auth/login`, complete the challenge at `POST /api/auth/login/2fa`, and retain the HTTP-only session cookie in the client's cookie jar. Send the configured application origin (`APP_ORIGIN`) as the `Origin` header on requests that change state, including login. Administrative access requires both a session established through 2FA and a currently active, verified administrator account with 2FA enabled.
+- **Administrative endpoints:** Use the UUID returned by the paginated directory to address an account. Preserve the existing directory response fields when extending the API.
+
+  | Method and path | Purpose |
+  | --- | --- |
+  | `GET /api/users/admin/v1` | List users. Supports `page` and `q` query parameters. |
+  | `GET /api/users/admin/v1/:userId` | Retrieve an account's administrative profile. |
+  | `PATCH /api/users/admin/v1/:userId/profile` | Update profile fields, including email, CPF, and birth date. |
+  | `PATCH /api/users/admin/v1/:userId/access` | Accepts `role` (`USER` or `ADMIN`), `status` (`ACTIVE`, `DISABLED`, or `BLOCKED`), or both. |
+  | `DELETE /api/users/admin/v1/:userId` | Permanently delete an account and its related authentication records. Returns `204`. |
+
+- **Account lifecycle:** Disabling or blocking an account prevents sign-in and invalidates sessions and pending 2FA challenges. Reactivation requires a fresh sign-in. Role changes invalidate existing sessions. Changing a regular user's email requires verification of the new address. Revoke an administrator's role before changing that account's email. An administrator cannot change their own role or account status, delete their own account, or turn off 2FA.
+- **Implementation boundaries:** Keep request validation in controllers and validation utilities. Keep administrative authorization checks and writes in `backend/src/services/admin-users.service.js`, with authorization rechecked inside the write transaction. Reuse the shared identifier checks for email, CPF, and phone. Exclude password hashes, 2FA secrets, and tokens from administrative responses.
+- **Deployment and verification:** Apply `backend/src/database/migrations/004_add_user_account_status.sql` to existing databases before deploying the updated backend. Fresh databases receive the columns from `init.sql`. Use disposable accounts in an isolated database to verify 2FA login, denial for regular users and sessions without 2FA, profile edits, promotions and demotions, blocking and reactivation, session revocation, and deletion. Check both health endpoints through Nginx after deploying.
