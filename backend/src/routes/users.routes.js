@@ -8,6 +8,10 @@ const router = express.Router();
 
 router.use(authenticate);
 router.get('/admin/v1', asyncHandler(usersController.listAdminUsers));
+router.get('/admin/v1/:userId', asyncHandler(usersController.getAdminUser));
+router.patch('/admin/v1/:userId/profile', profileLimiter, asyncHandler(usersController.updateAdminProfile));
+router.patch('/admin/v1/:userId/access', profileLimiter, asyncHandler(usersController.updateAdminAccess));
+router.delete('/admin/v1/:userId', profileLimiter, asyncHandler(usersController.deleteAdminUser));
 router.get('/me', asyncHandler(usersController.getMe));
 router.put('/me', profileLimiter, asyncHandler(usersController.updateMe));
 

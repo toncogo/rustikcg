@@ -167,15 +167,20 @@ function validateResend(body) {
   return finish(errors, value);
 }
 
-function validateProfile(body) {
+function validateProfile(body, { administrative = false } = {}) {
   requireBody(body);
-  rejectUnknown(body, PROFILE_FIELDS);
+  rejectUnknown(body, administrative
+    ? new Set([...PROFILE_FIELDS, 'email', 'cpf', 'birth_date'])
+    : PROFILE_FIELDS);
   const errors = {};
   const value = {};
 
   if (Object.keys(body).length === 0) {
     throw new HttpError(400, 'VALIDATION_ERROR', 'Informe ao menos um campo para atualizar.');
   }
+  if ('email' in body) value.email = normalizeEmail(body.email, errors);
+  if ('cpf' in body) value.cpf = normalizeCpf(body.cpf, errors);
+  if ('birth_date' in body) value.birth_date = validateBirthDate(body.birth_date, errors);
   if ('name' in body) value.name = cleanText(body.name, 'name', 2, 100, errors, /^[\p{L}\p{M}\s.'’-]+$/u);
   if ('phone' in body) value.phone = cleanText(body.phone, 'phone', 8, 30, errors, /^\+?[0-9\s().-]+$/u);
   if ('city' in body) value.city = cleanText(body.city, 'city', 2, 100, errors);

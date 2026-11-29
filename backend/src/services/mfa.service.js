@@ -12,10 +12,10 @@ const { hashToken } = require('./token.service');
 const CHALLENGE_OPTIONS = { issuer: 'rustikcg-api', audience: 'rustikcg-mfa' };
 const TOTP_STEP_SECONDS = 30;
 
-function signChallenge(userId, method, otpId) {
-    return jwt.sign({ purpose: 'mfa_pending', method, otpId }, env.jwtMfaSecret, {
+function signChallenge({ id, session_version: sessionVersion }, method, otpId) {
+    return jwt.sign({ sessionVersion, purpose: 'mfa_pending', method, otpId }, env.jwtMfaSecret, {
         ...CHALLENGE_OPTIONS,
-        subject: userId,
+        subject: id,
         algorithm: 'HS256',
         expiresIn: '5m'
     });
@@ -39,7 +39,7 @@ function verifyChallenge(token) {
 
 async function lockUser(client, userId) {
     const result = await client.query(
-        'SELECT id, name, email, password_hash, role, email_verified, two_factor_method ' +
+        'SELECT id, name, email, password_hash, role, email_verified, two_factor_method, account_status, session_version ' +
         'FROM users WHERE id = $1 FOR UPDATE', [userId]
     );
     return result.rows[0];
@@ -116,7 +116,7 @@ async function status(userId) {
 }
 
 async function requirePassword(user, password) {
-    if (!user || !await argon2.verify(user.password_hash, password)) {
+    if (!user || user.account_status !== 'ACTIVE' || !await argon2.verify(user.password_hash, password)) {
         throw new HttpError(401, 'INVALID_PASSWORD', 'A senha atual está incorreta.');
     }
 }
@@ -125,6 +125,9 @@ async function changeMethod(userId, { method, password }) {
     await withTransaction(async (client) => {
         const user = await lockUser(client, userId);
         await requirePassword(user, password);
+        if (method === 'NONE' && user.role === 'ADMIN') {
+            throw new HttpError(403, 'ADMIN_MFA_REQUIRED', 'Administradores precisam manter a autenticação em dois fatores ativa.');
+        }
         if (method === 'EMAIL' && !user.email_verified) {
             throw new HttpError(400, 'EMAIL_NOT_VERIFIED', 'Confirme seu e-mail antes de ativar este método.');
         }
@@ -163,7 +166,7 @@ async function setupTotp(userId, { password }) {
 async function confirmTotp(userId, { code }) {
     await withTransaction(async (client) => {
         const user = await lockUser(client, userId);
-        if (!user) throw new HttpError(401, 'UNAUTHENTICATED', 'Faça login para continuar.');
+        if (!user || user.account_status !== 'ACTIVE') throw new HttpError(401, 'UNAUTHENTICATED', 'Faça login para continuar.');
 
         const { rows: [pending] } = await client.query(
             'SELECT secret_enc FROM user_totp WHERE user_id = $1 AND verified_at IS NULL FOR UPDATE', [userId]

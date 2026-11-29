@@ -1,0 +1,8 @@
+BEGIN;
+
+ALTER TABLE users
+  ADD COLUMN IF NOT EXISTS account_status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE'
+    CONSTRAINT users_account_status_check CHECK (account_status IN ('ACTIVE', 'DISABLED', 'BLOCKED')),
+  ADD COLUMN IF NOT EXISTS session_version INTEGER NOT NULL DEFAULT 0;
+
+COMMIT;

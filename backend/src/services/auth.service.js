@@ -5,6 +5,7 @@ const withTransaction = require('../utils/with-transaction');
 const mfa = require('./mfa.service');
 const env = require('../config/env');
 const HttpError = require('../utils/http-error');
+const checkIdentifiers = require('./user-identifiers.service');
 const { hashToken, issueToken } = require('./token.service');
 const { sendTokenEmail } = require('./email.service');
 
@@ -38,31 +39,7 @@ async function register(input) {
   const passwordHash = await argon2.hash(input.password, ARGON2_OPTIONS);
 
   const delivery = await withTransaction(async (client) => {
-    // Registering the same identifier concurrently must not bypass the duplicate check.
-    const phoneDigits = input.phone.replace(/[^0-9]/gu, '');
-    const phoneKey = phoneDigits.replace(/^55(?=[0-9]{10,11}$)/u, '');
-    const registrationKeys = ['email:' + input.email, 'cpf:' + input.cpf, 'phone:' + phoneKey];
-    await client.query(
-      'SELECT pg_advisory_xact_lock(hash_key) FROM (' +
-      'SELECT DISTINCT hashtextextended(key, 0) AS hash_key FROM unnest($1::text[]) AS key ORDER BY hash_key' +
-      ') AS registration_locks',
-      [registrationKeys]
-    );
-
-    const { rows: [existing] } = await client.query(
-      'SELECT EXISTS (SELECT 1 FROM users WHERE email = $1) AS email, ' +
-      'EXISTS (SELECT 1 FROM users WHERE cpf = $2) AS cpf, ' +
-      "EXISTS (SELECT 1 FROM users WHERE regexp_replace(regexp_replace(phone, '[^0-9]', '', 'g'), " +
-      "'^55(?=[0-9]{10,11}$)', '') = $3) AS phone",
-      [input.email, input.cpf, phoneKey]
-    );
-    const fields = {};
-    if (existing.email) fields['E-mail'] = 'Este e-mail já está em uso.';
-    if (existing.phone) fields.Telefone = 'Este telefone já está em uso.';
-    if (existing.cpf) fields.CPF = 'Este CPF já está em uso.';
-    if (Object.keys(fields).length) {
-      throw new HttpError(409, 'REGISTRATION_CONFLICT', 'Já existe uma conta com os dados informados.', { fields });
-    }
+    await checkIdentifiers(client, input);
 
     const inserted = await client.query(
       'INSERT INTO users (name, email, password_hash, phone, city, state, address, profession, cpf, birth_date) ' +
@@ -100,6 +77,12 @@ async function login(input) {
     if (!currentUser || !currentUser.email_verified) {
       throw new HttpError(403, 'EMAIL_NOT_VERIFIED', 'Confirme seu e-mail antes de entrar.');
     }
+    if (currentUser.email !== input.email || currentUser.password_hash !== user.password_hash) {
+      throw new HttpError(401, 'INVALID_CREDENTIALS', 'E-mail ou senha incorretos.');
+    }
+    if (currentUser.account_status !== 'ACTIVE') {
+      throw new HttpError(403, 'ACCOUNT_INACTIVE', 'Esta conta está desativada ou bloqueada.');
+    }
     const method = currentUser.two_factor_method;
     if (method === 'NONE') return { sessionJwt: createSessionJwt(currentUser) };
 
@@ -107,11 +90,11 @@ async function login(input) {
       const { id, token } = await issueToken(client, currentUser.id, 'LOGIN_OTP');
       return {
         method,
-        mfaToken: mfa.signChallenge(currentUser.id, method, id),
+        mfaToken: mfa.signChallenge(currentUser, method, id),
         delivery: { to: currentUser.email, name: currentUser.name, token, type: 'LOGIN_OTP' }
       };
     }
-    return { method, mfaToken: mfa.signChallenge(currentUser.id, method) };
+    return { method, mfaToken: mfa.signChallenge(currentUser, method) };
   });
 
   if (challenge.delivery) await deliverToken(challenge.delivery);
@@ -123,7 +106,8 @@ async function consumeEmailVerification(email, suppliedToken) {
   const type = 'EMAIL_VERIFICATION';
   return withTransaction(async (client) => {
     const userResult = await client.query(
-      'SELECT id, role, email_verified, two_factor_method FROM users WHERE email = $1 FOR UPDATE',
+      "SELECT id, email_verified, two_factor_method, session_version FROM users " +
+      "WHERE email = $1 AND account_status = 'ACTIVE' FOR UPDATE",
       [email]
     );
     const user = userResult.rows[0];
@@ -167,9 +151,9 @@ async function verifyEmail(input) {
   return result.user.two_factor_method === 'NONE' ? createSessionJwt(result.user) : null;
 }
 
-function createSessionJwt(user) {
+function createSessionJwt(user, mfaVerified = false) {
   return jwt.sign(
-    { role: user.role },
+    { sessionVersion: user.session_version, mfaVerified },
     env.jwtSecret,
     {
       algorithm: 'HS256',
@@ -185,7 +169,8 @@ async function verifyLogin(input) {
   const challenge = mfa.verifyChallenge(input.mfaToken);
   const result = await withTransaction(async (client) => {
     const user = await mfa.lockUser(client, challenge.sub);
-    if (!user || !user.email_verified || user.two_factor_method !== challenge.method) return null;
+    if (!user || !user.email_verified || user.account_status !== 'ACTIVE' ||
+        user.session_version !== challenge.sessionVersion || user.two_factor_method !== challenge.method) return null;
 
     const valid = challenge.method === 'EMAIL'
       ? await mfa.verifyEmailOtp(client, user.id, challenge.otpId, input.code)
@@ -193,13 +178,13 @@ async function verifyLogin(input) {
     return valid ? user : null;
   });
   if (!result) throw new HttpError(401, 'MFA_CODE_INVALID', INVALID_TOKEN_MESSAGE);
-  return createSessionJwt(result);
+  return createSessionJwt(result, true);
 }
 
 async function resendToken(input) {
   const delivery = await withTransaction(async (client) => {
     const userResult = await client.query(
-      'SELECT id, name, email, email_verified FROM users WHERE email = $1 FOR UPDATE',
+      "SELECT id, name, email, email_verified FROM users WHERE email = $1 AND account_status = 'ACTIVE' FOR UPDATE",
       [input.email]
     );
     const user = userResult.rows[0];

@@ -16,6 +16,9 @@ CREATE TABLE IF NOT EXISTS users (
   avatar_url TEXT,
   role VARCHAR(16) NOT NULL DEFAULT 'USER'
     CHECK (role IN ('USER', 'ADMIN')),
+  account_status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE'
+    CONSTRAINT users_account_status_check CHECK (account_status IN ('ACTIVE', 'DISABLED', 'BLOCKED')),
+  session_version INTEGER NOT NULL DEFAULT 0,
   email_verified BOOLEAN NOT NULL DEFAULT FALSE,
   two_factor_method VARCHAR(16) NOT NULL DEFAULT 'NONE'
     CONSTRAINT users_two_factor_method_check CHECK (two_factor_method IN ('NONE', 'EMAIL', 'TOTP')),
