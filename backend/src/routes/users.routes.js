@@ -7,6 +7,7 @@ const { profileLimiter } = require('../middlewares/rate-limit.middleware');
 const router = express.Router();
 
 router.use(authenticate);
+router.get('/admin/v1', asyncHandler(usersController.listAdminUsers));
 router.get('/me', asyncHandler(usersController.getMe));
 router.put('/me', profileLimiter, asyncHandler(usersController.updateMe));
 

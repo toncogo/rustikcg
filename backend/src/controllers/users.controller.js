@@ -1,4 +1,5 @@
 const pool = require('../config/database');
+const adminUsers = require('../services/admin-users.service');
 const { validateProfile } = require('../utils/validation');
 const HttpError = require('../utils/http-error');
 
@@ -45,4 +46,22 @@ async function updateMe(req, res) {
   res.status(200).json({ user: result.rows[0], message: 'Perfil atualizado.' });
 }
 
-module.exports = { getMe, updateMe };
+async function listAdminUsers(req, res) {
+    res.set('Cache-Control', 'no-store');
+    if (req.auth.role !== 'ADMIN') {
+        throw new HttpError(403, 'ADMIN_REQUIRED', 'O acesso é exclusivo de administradores.');
+    }
+
+    const { page = '1', q = '' } = req.query;
+    if (typeof page !== 'string' || !/^[1-9]\d{0,9}$/u.test(page) || Number(page) > 4294967295) {
+        throw new HttpError(400, 'INVALID_PAGE', 'Informe um número de página válido.');
+    }
+    if (typeof q !== 'string' || q.length > 254 || /\p{C}/u.test(q)) {
+        throw new HttpError(400, 'INVALID_SEARCH', 'Informe uma busca válida de até 254 caracteres.');
+    }
+
+    const result = await adminUsers.list(req.auth.userId, Number(page), q.normalize('NFC').trim());
+    res.json(result);
+}
+
+module.exports = { getMe, updateMe, listAdminUsers };
