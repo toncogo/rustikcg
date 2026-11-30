@@ -7,7 +7,9 @@
   "type": "commonjs",
   "scripts": {
     "start": "node src/server.js",
-    "dev": "nodemon src/server.js"
+    "dev": "nodemon src/server.js",
+    "test": "node --test test/*.test.js",
+    "test:browser": "node test/profile-browser.cjs"
   },
   "engines": {
     "node": ">=22"
@@ -27,9 +29,11 @@
     "nodemailer": "^10.6.1",
     "otplib": "^13.6.0",
     "pg": "^8.22.0",
-    "qrcode": "^1.5.4"
+    "qrcode": "^1.5.4",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
     "nodemon": "^3.1.14"
   }
 }

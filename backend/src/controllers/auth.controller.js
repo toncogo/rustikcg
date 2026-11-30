@@ -93,6 +93,7 @@ async function confirmTotp(req, res) {
 }
 
 module.exports = {
+  setSessionCookie,
   register, verifyEmail, login, verifyLogin, resendToken, logout,
   status, changeMethod, setupTotp, confirmTotp
 };

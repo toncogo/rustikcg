@@ -27,5 +27,7 @@ module.exports = {
   mfaSettingsLimiter: authRateLimit(10, 5 * 60 * 1000, true),
   tokenLimiter: authRateLimit(10, 15 * 60 * 1000),
   logoutLimiter: authRateLimit(30, 15 * 60 * 1000),
-  profileLimiter: authRateLimit(30, 15 * 60 * 1000)
+  profileLimiter: authRateLimit(30, 15 * 60 * 1000),
+  accountSecurityLimiter: authRateLimit(20, 15 * 60 * 1000, true),
+  avatarLimiter: authRateLimit(10, 15 * 60 * 1000, true)
 };

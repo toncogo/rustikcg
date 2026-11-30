@@ -2,6 +2,7 @@ const pool = require('../config/database');
 const HttpError = require('../utils/http-error');
 const withTransaction = require('../utils/with-transaction');
 const checkIdentifiers = require('./user-identifiers.service');
+const { discard: discardAvatar } = require('./avatar.service');
 
 const USER_COLUMNS = 'id, name, email, phone, city, state, address, profession, avatar_url, ' +
     'cpf, birth_date, role, email_verified, account_status, created_at, updated_at';
@@ -153,10 +154,12 @@ async function updateAccess(auth, userId, { role, status }) {
 }
 
 async function remove(auth, userId) {
-    await withAdminTarget(auth, userId, async (client, target) => {
+    const avatarUrl = await withAdminTarget(auth, userId, async (client, target) => {
         protectOperator(auth, target);
         await client.query('DELETE FROM users WHERE id = $1', [userId]);
+        return target.avatar_url;
     });
+    await discardAvatar(avatarUrl);
 }
 
 module.exports = { list, get, updateProfile, updateAccess, remove };
