@@ -20,6 +20,8 @@ services:
     build:
       context: ./backend
     container_name: rustikcg_backend
+    volumes:
+      - avatar_data:/data/avatars
     env_file:
       - .env
     environment:
@@ -86,3 +88,4 @@ networks:
 
 volumes:
   postgres_data:
+  avatar_data:
