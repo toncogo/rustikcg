@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Painel do cliente RustikCG.">
     <title>Meu Perfil | RustikCG</title>
-    <link rel="stylesheet" href="assets/css/style.css">
+    <link rel="stylesheet" href="assets/css/style.css?v=sidebar-avatar">
     <link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=Staatliches&family=Roboto+Mono:wght@400;700&display=swap" rel="stylesheet">
 </head>
 <body class="internal-page profile-page">
@@ -49,15 +49,18 @@
                 <span class="eyebrow">// PAINEL DO CLIENTE</span>
                 <h1>MINHA CONTA</h1>
             </div>
-            <p>Gerencie seus dados pessoais e acompanhe sua relação com o espaço.</p>
+            <p>Gerencie seus dados pessoais.</p>
         </div>
 
         <div class="dashboard-layout">
             <aside class="user-sidebar" aria-label="Menu do usuário">
                 <div class="sidebar-user-mini">
-                    <div class="mini-avatar" aria-hidden="true">JS</div>
+                    <div class="mini-avatar" aria-hidden="true">
+                        <img id="sidebarAvatar" alt="" width="48" height="48" hidden>
+                        <div id="profileInitials">—</div>
+                    </div>
                     <div>
-                        <strong>JOÃO DA SILVA</strong>
+                        <strong id="sidebarUserName">Carregando…</strong>
                         <span>CLIENTE RUSTIKCG</span>
                     </div>
                 </div>
@@ -92,20 +95,22 @@
                 <div class="dashboard-panel active" id="profilePanel">
                     <div class="profile-header-card">
                         <div class="profile-photo-wrap">
-                            <div class="profile-photo" role="img" aria-label="Foto de perfil de João da Silva">
-                                <svg viewBox="0 0 160 160" aria-hidden="true">
+                            <div class="profile-photo" role="img" aria-label="Foto de perfil">
+                                <img id="profilePhoto" alt="Sua foto de perfil" width="160" height="160" hidden>
+                                <svg id="profilePhotoPlaceholder" viewBox="0 0 160 160" aria-hidden="true">
                                     <circle cx="80" cy="58" r="31"></circle>
                                     <path d="M24 143c5-34 25-53 56-53s51 19 56 53"></path>
                                 </svg>
                             </div>
-                            <button class="photo-action" type="button" title="Alterar foto">+</button>
+                            <button class="photo-action" id="uploadPhotoButton" type="button" aria-label="Alterar foto de perfil" title="Alterar foto" hidden disabled>+</button>
+                            <input id="avatarFile" type="file" accept="image/jpeg,image/png,image/webp" hidden disabled>
                         </div>
                         <div class="profile-title">
-                            <span class="eyebrow">CADASTRO #RCG-0248</span>
-                            <h2>JOÃO DA SILVA</h2>
-                            <p>Cadastro ativo desde março de 2026</p>
+                            <span class="eyebrow">SEU CADASTRO</span>
+                            <h2 id="profileUserName">Carregando…</h2>
+                            <p id="profileJoinedAt">Consultando seus dados.</p>
                         </div>
-                        <button class="btn-outline-rustik" type="button" id="editProfileButton">EDITAR PERFIL</button>
+                        <button class="btn-outline-rustik" type="button" id="editProfileButton" disabled>EDITAR PERFIL</button>
                     </div>
 
                     <div class="panel-section-heading">
@@ -113,63 +118,109 @@
                             <span class="eyebrow">// DADOS PESSOAIS</span>
                             <h3>INFORMAÇÕES DO PERFIL</h3>
                         </div>
-                        <span class="profile-status">● CADASTRO ATIVO</span>
+                        <span class="profile-status" id="profileAccountStatus"></span>
                     </div>
 
+                    <div class="profile-photo-help">
+                        <p id="avatarHelp" hidden>Foto: JPEG, PNG ou WebP estático, até 5 MB e 16 megapixels. Redimensionamos para até 512 × 512 pixels.</p>
+                        <button class="btn-outline-rustik" id="removePhotoButton" type="button" hidden disabled>REMOVER FOTO</button>
+                        <p class="login-feedback" id="avatarFeedback" role="status" aria-live="polite" hidden></p>
+                    </div>
+                    <p class="login-feedback profile-feedback" id="profileFeedback" role="status" aria-live="polite" hidden></p>
+                    <button class="btn-outline-rustik profile-retry" id="reloadProfileButton" type="button" hidden>TENTAR NOVAMENTE</button>
                     <form class="profile-form" id="profileForm">
-                        <div class="profile-field">
+                        <div class="profile-field wide-field">
                             <label for="fullName">NOME COMPLETO</label>
-                            <input id="fullName" value="João da Silva" disabled>
-                        </div>
-                        <div class="profile-field small-field">
-                            <label for="age">IDADE</label>
-                            <input id="age" value="32 anos" disabled>
+                            <input id="fullName" name="name" autocomplete="name" minlength="2" maxlength="100" data-profile-editable required disabled>
                         </div>
                         <div class="profile-field">
-                            <label for="city">CIDADE</label>
-                            <input id="city" value="Campo Grande" disabled>
-                        </div>
-                        <div class="profile-field small-field">
-                            <label for="state">ESTADO</label>
-                            <input id="state" value="MS" disabled>
-                        </div>
-                        <div class="profile-field">
-                            <label for="profileEmail">E-MAIL</label>
-                            <input id="profileEmail" type="email" value="joao.silva@email.com" disabled>
+                            <label for="cpf">CPF</label>
+                            <input id="cpf" readonly disabled aria-describedby="profileSecurityNotice">
                         </div>
                         <div class="profile-field">
                             <label for="phone">TELEFONE</label>
-                            <input id="phone" value="(67) 9 9123-4567" disabled>
+                            <input id="phone" name="phone" type="tel" autocomplete="tel" maxlength="30" data-profile-editable required disabled>
+                        </div>
+                        <div class="profile-field">
+                            <label for="birthDate">DATA DE NASCIMENTO</label>
+                            <input id="birthDate" name="birth_date" type="date" autocomplete="bday" min="0001-01-01" data-profile-editable required disabled>
+                        </div>
+                        <div class="profile-field">
+                            <label for="age">IDADE</label>
+                            <input id="age" readonly disabled aria-describedby="profileSecurityNotice">
+                        </div>
+                        <div class="profile-field wide-field">
+                            <label for="profileEmail">E-MAIL</label>
+                            <div class="profile-email-control">
+                                <input id="profileEmail" type="email" readonly disabled aria-describedby="profileSecurityNotice">
+                                <button class="btn-outline-rustik" id="changeEmailButton" type="button" disabled>ALTERAR E-MAIL</button>
+                            </div>
                         </div>
                         <div class="profile-field wide-field">
                             <label for="profession">PROFISSÃO</label>
-                            <input id="profession" value="Analista de Sistemas" disabled>
+                            <input id="profession" name="profession" maxlength="100" minlength="2" data-profile-editable required disabled>
                         </div>
-
                         <div class="form-divider"><span>ENDEREÇO DE RESIDÊNCIA</span></div>
-
-                        <div class="profile-field address-field">
-                            <label for="address">ENDEREÇO</label>
-                            <input id="address" value="Rua das Acácias" disabled>
+                        <div class="profile-field wide-field">
+                            <label for="address">ENDEREÇO COMPLETO</label>
+                            <input id="address" name="address" autocomplete="street-address" minlength="5" maxlength="300" data-profile-editable required disabled>
                         </div>
-                        <div class="profile-field number-field">
-                            <label for="number">NÚMERO</label>
-                            <input id="number" value="245" disabled>
+                        <div class="profile-field">
+                            <label for="city">CIDADE</label>
+                            <input id="city" name="city" autocomplete="address-level2" minlength="2" maxlength="100" data-profile-editable required disabled>
                         </div>
-                        <div class="profile-field cep-field">
-                            <label for="cep">CEP</label>
-                            <input id="cep" value="79000-000" disabled>
+                        <div class="profile-field">
+                            <label for="state">ESTADO (UF)</label>
+                            <input id="state" name="state" autocomplete="address-level1" minlength="2" maxlength="2" pattern="[A-Za-z]{2}" data-profile-editable required disabled>
                         </div>
-                        <div class="profile-field complement-field">
-                            <label for="complement">COMPLEMENTO</label>
-                            <input id="complement" value="Casa 02" disabled>
-                        </div>
-
+                        <aside class="security-notice" id="profileSecurityNotice" aria-labelledby="profileNoticeHeading">
+                            <h4 id="profileNoticeHeading">CUIDADOS COM SUA CONTA</h4>
+                            <p>O CPF não pode ser alterado neste painel. A idade é calculada automaticamente pela data de nascimento.</p>
+                            <p>Para trocar o e-mail, confirme um código no endereço antigo ou use seu aplicativo autenticador já ativado. A confirmação pelo e-mail antigo funciona mesmo sem 2FA ativado. Depois, confirme o novo endereço.</p>
+                            <p>Recomendamos ativar o aplicativo autenticador no celular em Configurações. Sem acesso ao e-mail antigo e sem um autenticador já configurado, procure o suporte. Não enviamos códigos por SMS.</p>
+                        </aside>
                         <div class="profile-form-actions" id="profileFormActions">
                             <button class="btn-outline-rustik" type="button" id="cancelEditButton">CANCELAR</button>
                             <button class="btn-rustik-primary compact" type="submit">SALVAR ALTERAÇÕES</button>
                         </div>
                     </form>
+                    <dl class="account-metadata">
+                        <div><dt>TIPO DE CONTA</dt><dd id="profileRole">—</dd></div>
+                        <div><dt>E-MAIL CONFIRMADO</dt><dd id="profileVerified">—</dd></div>
+                        <div><dt>CADASTRO ATUALIZADO EM</dt><dd id="profileUpdatedAt">—</dd></div>
+                    </dl>
+                    <section class="account-security" id="emailChangeSection" aria-labelledby="emailChangeHeading" hidden>
+                        <h3 id="emailChangeHeading">ALTERAR E-MAIL</h3>
+                        <form class="auth-form" id="emailChangeForm">
+                            <div class="form-field">
+                                <label for="newEmail">NOVO E-MAIL</label>
+                                <input id="newEmail" name="email" type="email" autocomplete="email" maxlength="254" required>
+                            </div>
+                            <div class="form-field">
+                                <label for="emailChangePassword">SENHA ATUAL</label>
+                                <input id="emailChangePassword" name="password" type="password" autocomplete="current-password" maxlength="128" required>
+                            </div>
+                            <div class="form-field">
+                                <label for="emailChangeMethod">CONFIRMAR SUA IDENTIDADE COM</label>
+                                <select id="emailChangeMethod" name="method" required>
+                                    <option value="EMAIL">Código no e-mail antigo</option>
+                                    <option value="TOTP" disabled>Aplicativo autenticador no celular</option>
+                                </select>
+                            </div>
+                            <p class="field-help">O aplicativo precisa estar ativado e ter sido usado no seu login. Cada solicitação expira em 15 minutos e permite até cinco tentativas por etapa.</p>
+                            <button class="btn-rustik-primary" type="submit">INICIAR CONFIRMAÇÃO</button>
+                        </form>
+                        <form class="auth-form" id="emailChangeCodeForm" hidden>
+                            <p id="emailChangeInstructions"></p>
+                            <div class="form-field">
+                                <label for="emailChangeCode" id="emailChangeCodeLabel">CÓDIGO DE CONFIRMAÇÃO</label>
+                                <input id="emailChangeCode" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" required>
+                            </div>
+                            <button class="btn-rustik-primary" type="submit">CONFIRMAR CÓDIGO</button>
+                        </form>
+                        <p class="login-feedback" id="emailChangeFeedback" role="status" aria-live="polite" hidden></p>
+                        <button class="btn-outline-rustik" id="cancelEmailChangeButton" type="button">CANCELAR ALTERAÇÃO</button>
+                    </section>
                 </div>
 
                 <div class="dashboard-panel" id="settingsPanel">
@@ -189,10 +240,33 @@
                             <input type="checkbox">
                         </label>
                         <div class="setting-row">
-                            <div><strong>SENHA DE ACESSO</strong><span>Última alteração há 3 meses.</span></div>
-                            <button class="btn-outline-rustik" type="button">ALTERAR SENHA</button>
+                            <div><strong>SENHA DE ACESSO</strong><span>Mantenha uma senha exclusiva para sua conta.</span></div>
+                            <button class="btn-outline-rustik" id="changePasswordButton" type="button" disabled>ALTERAR SENHA</button>
                         </div>
                     </div>
+                    <section class="account-security" aria-label="Senha de acesso">
+                        <form class="auth-form" id="passwordChangeForm" hidden>
+                            <div class="form-field">
+                                <label for="currentPassword">SENHA ATUAL</label>
+                                <input id="currentPassword" name="currentPassword" type="password" autocomplete="current-password" maxlength="128" required>
+                            </div>
+                            <div class="form-field">
+                                <label for="newPassword">NOVA SENHA</label>
+                                <input id="newPassword" name="newPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" aria-describedby="passwordNotice" required>
+                            </div>
+                            <div class="form-field">
+                                <label for="confirmPassword">CONFIRME A NOVA SENHA</label>
+                                <input id="confirmPassword" name="confirmPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+                            </div>
+                            <p class="field-help" id="passwordNotice">Use de 12 a 128 caracteres, incluindo maiúscula, minúscula, número e símbolo. Após a troca, suas outras sessões serão encerradas.</p>
+                            <div class="security-form-actions">
+                                <button class="btn-outline-rustik" id="cancelPasswordButton" type="button">CANCELAR</button>
+                                <button class="btn-rustik-primary compact" type="submit">SALVAR NOVA SENHA</button>
+                            </div>
+                        </form>
+                        <p class="field-help" id="passwordChangedAt">Última alteração: carregando…</p>
+                        <p class="login-feedback" id="passwordFeedback" role="status" aria-live="polite" hidden></p>
+                    </section>
                     <section class="mfa-settings" aria-labelledby="mfaHeading">
                         <div class="panel-section-heading">
                             <h3 id="mfaHeading">AUTENTICAÇÃO EM DOIS FATORES</h3>
@@ -278,9 +352,10 @@
         </div>
     </footer>
 
-    <script src="assets/js/api.js?v=mfa"></script>
-    <script src="assets/js/script.js"></script>
-    <script src="assets/js/header-auth.js?v=profile"></script>
-    <script src="assets/js/mfa-settings.js"></script>
+    <script src="assets/js/api.js?v=account-settings"></script>
+    <script src="assets/js/script.js?v=account-settings"></script>
+    <script src="assets/js/header-auth.js?v=account-settings"></script>
+    <script src="assets/js/mfa-settings.js?v=profile-edit-controls"></script>
+    <script src="assets/js/profile.js?v=avatar-edit-help"></script>
 </body>
 </html>

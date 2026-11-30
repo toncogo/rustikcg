@@ -67,12 +67,13 @@ The header and mobile menu must dynamically adapt to the user's session state:
 
 1. **Logged Out (Unauthenticated):**
    - Display the standard navigation links and the **"PAINEL"** button (`.btn-login-bruto` linking to `login.html`).
-   - Hide/omit the user summary and logout button.
+   - Do not render a separate user summary or logout control in the header or mobile menu.
 
 2. **Logged In (Authenticated):**
-   - **Hide "PAINEL":** The **"PAINEL"** button must **always be hidden/removed** whenever the user is logged in.
-   - **User Summary:** Display a compact user identifier showing the **first name + abbreviated last name** (e.g., `João Silva` → `João S.`, `Maria Eduarda Souza` → `Maria S.`).
-   - **Logout Button ("SAIR"):** Display a logout button (`<button type="button">`) that **reuses the `.btn-login-bruto` class** so it maintains the exact same visual style as the "PAINEL" button.
+   - **First-Name Button:** Reuse the existing `.btn-login-bruto` link and replace "PAINEL" with only the first name: trim surrounding whitespace and stop at the first whitespace separator (e.g., `João Silva` → `João`, `Maria Eduarda Souza` → `Maria`). Do not display surnames or surname initials.
+   - **Destination:** The first-name button must link to `profile.html`; clicking it opens the user's panel and never signs the user out.
+   - **Sizing:** Let the button width follow its text content, preserving the existing padding, visual style, header height, logo placement, and navigation layout. Do not assign a fixed button width.
+   - **Logout Location:** Do not render a "SAIR" button or a separate user summary in the header or mobile menu. Keep logout available in the user's panel sidebar.
    - **Consistency:** Mirror this exact logged-in / logged-out state in both the desktop `<header>` and the `.mobile-nav` drawer.
 
 ---
