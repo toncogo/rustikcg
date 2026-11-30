@@ -1,0 +1,47 @@
+# Worktree-only override. Requires Docker Compose v2.24.4+.
+# Always use a unique project name for each worktree (replace rustikcg-wt-example).
+# Start: docker compose -p rustikcg-wt-example -f docker-compose.yml -f docker-compose.wt.yml up -d --build
+# Stop:  docker compose -p rustikcg-wt-example -f docker-compose.yml -f docker-compose.wt.yml down
+# The base configuration supplies credentials from the manually configured .env.
+# Containers, networks, images, and the database volume are scoped to the project.
+# Mailpit starts automatically; the dev-mail profile is optional with this override.
+# For simultaneous worktrees, choose distinct host ports below and update APP_ORIGIN.
+# App: http://localhost:18080 | Mailpit: http://localhost:18025
+# Health: curl -f http://localhost:18080/api/health
+# Database health: curl -f http://localhost:18080/api/health/database
+
+services:
+  frontend:
+    container_name: "${COMPOSE_PROJECT_NAME}_test_frontend"
+    # Replace the base ports instead of appending to them.
+    ports: !override
+      - "127.0.0.1:18080:80"
+
+  backend:
+    container_name: "${COMPOSE_PROJECT_NAME}_test_backend"
+    environment:
+      NODE_ENV: development
+      APP_ORIGIN: http://localhost:18080
+      # Cookies share a host across ports, so each project needs its own name.
+      AUTH_COOKIE_NAME: "${COMPOSE_PROJECT_NAME}_session"
+      DB_SSL: "false"
+      DATABASE_SSL: "false"
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_SECURE: "false"
+      SMTP_USER: ""
+      SMTP_PASS: ""
+      SMTP_FROM: "RustikCG Worktree <no-reply@localhost>"
+    depends_on:
+      mailpit:
+        condition: service_started
+
+  db:
+    container_name: "${COMPOSE_PROJECT_NAME}_test_db"
+    # PostgreSQL is accessible only through the project's internal network.
+    ports: !reset []
+
+  mailpit:
+    profiles: !reset []
+    ports: !override
+      - "127.0.0.1:18025:8025"
