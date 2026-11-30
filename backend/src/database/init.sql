@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS users (
   cpf VARCHAR(11) NOT NULL CONSTRAINT users_cpf_format CHECK (cpf ~ '^[0-9]{11}$'),
   birth_date DATE NOT NULL,
   password_hash TEXT NOT NULL,
+  password_changed_at TIMESTAMPTZ,
   phone VARCHAR(30) NOT NULL,
   city VARCHAR(100) NOT NULL,
   state CHAR(2) NOT NULL CHECK (state = UPPER(state)),
@@ -46,6 +47,23 @@ CREATE TABLE IF NOT EXISTS auth_tokens (
   used_at TIMESTAMPTZ,
   attempts SMALLINT NOT NULL DEFAULT 0 CHECK (attempts BETWEEN 0 AND 5),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS user_email_changes (
+    user_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    id UUID NOT NULL UNIQUE DEFAULT gen_random_uuid(),
+    old_email VARCHAR(254) NOT NULL,
+    new_email VARCHAR(254) NOT NULL,
+    session_version INTEGER NOT NULL,
+    method VARCHAR(8) NOT NULL CHECK (method IN ('EMAIL', 'TOTP')),
+    totp_verified_at TIMESTAMPTZ,
+    old_code_hash TEXT,
+    new_code_hash TEXT,
+    old_confirmed_at TIMESTAMPTZ,
+    old_attempts SMALLINT NOT NULL DEFAULT 0 CHECK (old_attempts BETWEEN 0 AND 5),
+    new_attempts SMALLINT NOT NULL DEFAULT 0 CHECK (new_attempts BETWEEN 0 AND 5),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    expires_at TIMESTAMPTZ NOT NULL
 );
 
 CREATE INDEX IF NOT EXISTS auth_tokens_user_id_idx

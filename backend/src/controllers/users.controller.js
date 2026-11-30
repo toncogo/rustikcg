@@ -1,54 +1,72 @@
-const pool = require('../config/database');
-const withTransaction = require('../utils/with-transaction');
-const checkIdentifiers = require('../services/user-identifiers.service');
+const account = require('../services/account.service');
+const avatar = require('../services/avatar.service');
 const adminUsers = require('../services/admin-users.service');
-const { validateProfile } = require('../utils/validation');
+const { validateProfile, validateAccountAction } = require('../utils/validation');
+const { setSessionCookie } = require('./auth.controller');
 const HttpError = require('../utils/http-error');
 
-const PUBLIC_USER_COLUMNS =
-  'id, name, email, phone, city, state, address, profession, avatar_url, role, email_verified, created_at, updated_at';
-const PROFILE_COLUMN_MAP = Object.freeze({
-  name: 'name',
-  phone: 'phone',
-  city: 'city',
-  state: 'state',
-  address: 'address',
-  profession: 'profession',
-  avatar_url: 'avatar_url'
-});
-
 async function getMe(req, res) {
-  const result = await pool.query(
-    'SELECT ' + PUBLIC_USER_COLUMNS + ' FROM users WHERE id = $1 AND account_status = $2',
-    [req.auth.userId, 'ACTIVE']
-  );
-  if (!result.rows[0]) {
-    throw new HttpError(401, 'UNAUTHENTICATED', 'Faça login para continuar.');
-  }
-  res.status(200).json({ user: result.rows[0] });
+    res.set('Cache-Control', 'no-store').json({ user: await account.getProfile(req.auth) });
 }
 
 async function updateMe(req, res) {
-  const profile = validateProfile(req.body);
-  const entries = Object.entries(profile);
-  const assignments = entries.map(([key], index) =>
-    PROFILE_COLUMN_MAP[key] + ' = $' + (index + 1)
-  );
-  const values = entries.map(([, value]) => value);
-  values.push(req.auth.userId, req.auth.sessionVersion);
-  const result = await withTransaction(async (client) => {
-    await client.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [req.auth.userId]);
-    await checkIdentifiers(client, profile, req.auth.userId);
-    return client.query(
-      'UPDATE users SET ' + assignments.join(', ') + ', updated_at = NOW() WHERE id = $' + (values.length - 1) +
-      " AND session_version = $" + values.length + " AND account_status = 'ACTIVE' RETURNING " + PUBLIC_USER_COLUMNS,
-      values
-    );
-  });
-  if (!result.rows[0]) {
-    throw new HttpError(401, 'UNAUTHENTICATED', 'Faça login para continuar.');
-  }
-  res.status(200).json({ user: result.rows[0], message: 'Perfil atualizado.' });
+    const user = await account.updateProfile(req.auth, validateProfile(req.body));
+    res.set('Cache-Control', 'no-store').json({ user, message: 'Perfil atualizado.' });
+}
+
+async function changePassword(req, res) {
+    const result = await account.changePassword(req.auth, validateAccountAction(req.body, 'password'));
+    setSessionCookie(res, result.sessionJwt);
+    res.set('Cache-Control', 'no-store').json({
+        user: result.user, message: 'Senha alterada. As outras sessões foram encerradas.'
+    });
+}
+
+async function startEmailChange(req, res) {
+    const result = await account.startEmailChange(req.auth, validateAccountAction(req.body, 'email'));
+    res.set('Cache-Control', 'no-store').status(202).json(result);
+}
+
+async function verifyEmailChange(req, res) {
+    await account.verifyEmailChange(req.auth, validateAccountAction(req.body, 'code'));
+    res.set('Cache-Control', 'no-store').json({ message: 'Agora confirme o código enviado ao novo e-mail.' });
+}
+
+async function finishEmailChange(req, res) {
+    const result = await account.finishEmailChange(req.auth, validateAccountAction(req.body, 'code'));
+    setSessionCookie(res, result.sessionJwt);
+    res.set('Cache-Control', 'no-store').json({
+        user: result.user, message: 'E-mail alterado e confirmado. As outras sessões foram encerradas.'
+    });
+}
+
+async function uploadAvatar(req, res) {
+    const contentType = req.get('Content-Type');
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(contentType)) {
+        throw new HttpError(415, 'INVALID_IMAGE_TYPE', 'Envie uma imagem JPEG, PNG ou WebP.');
+    }
+    const user = await avatar.replace(req.auth, req.body, contentType);
+    res.set('Cache-Control', 'no-store').json({ user, message: 'Foto atualizada.' });
+}
+
+async function cancelEmailChange(req, res) {
+    await account.cancelEmailChange(req.auth, validateAccountAction(req.body, 'cancel'));
+    res.set('Cache-Control', 'no-store').status(204).end();
+}
+
+async function removeAvatar(req, res) {
+    const user = await avatar.remove(req.auth);
+    res.set('Cache-Control', 'no-store').json({ user, message: 'Foto removida.' });
+}
+
+async function getAvatar(req, res) {
+    const fileName = req.params.fileName;
+    if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.webp$/u.test(fileName)) {
+        throw new HttpError(404, 'AVATAR_NOT_FOUND', 'Foto não encontrada.');
+    }
+    const image = await avatar.read(req.auth, fileName);
+    res.set({ 'Content-Type': 'image/webp', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store' });
+    res.send(image);
 }
 
 async function listAdminUsers(req, res) {
@@ -109,5 +127,7 @@ async function deleteAdminUser(req, res) {
 }
 
 module.exports = {
-    getMe, updateMe, listAdminUsers, getAdminUser, updateAdminProfile, updateAdminAccess, deleteAdminUser
+    getMe, updateMe, changePassword, startEmailChange, verifyEmailChange, finishEmailChange,
+    uploadAvatar, removeAvatar, getAvatar, cancelEmailChange, listAdminUsers,
+    getAdminUser, updateAdminProfile, updateAdminAccess, deleteAdminUser
 };

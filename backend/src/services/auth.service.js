@@ -209,4 +209,4 @@ async function resendToken(input) {
   if (delivery) await deliverToken(delivery);
 }
 
-module.exports = { register, login, verifyEmail, verifyLogin, resendToken };
+module.exports = { register, login, verifyEmail, verifyLogin, resendToken, createSessionJwt };

@@ -4,7 +4,7 @@
     const headers = new Headers(settings.headers || {});
     headers.set('Accept', 'application/json');
     let body = settings.body;
-    if (body !== undefined && body !== null && typeof body !== 'string') {
+    if (body !== undefined && body !== null && typeof body !== 'string' && !(body instanceof Blob)) {
       headers.set('Content-Type', 'application/json');
       body = JSON.stringify(body);
     }

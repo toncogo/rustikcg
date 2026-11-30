@@ -17,11 +17,13 @@
   function renderStatus({ method, emailVerified, totpConfigured }) {
     status.textContent = 'Método atual: ' + methodNames[method];
     const select = methodForm.elements.method;
+    select.querySelector('[value="NONE"]').disabled = method === 'NONE';
     select.querySelector('[value="EMAIL"]').disabled = !emailVerified;
     select.querySelector('[value="TOTP"]').disabled = totpConfigured;
     select.value = '';
     emailNotice.hidden = emailVerified;
     methodForm.hidden = false;
+    window.dispatchEvent(new CustomEvent('rustik:mfa-updated', { detail: { method } }));
   }
 
   function clearSetup() {

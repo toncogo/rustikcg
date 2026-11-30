@@ -4,7 +4,7 @@ const REGISTRATION_FIELDS = new Set([
   'name', 'email', 'password', 'phone', 'city', 'state', 'address', 'profession', 'cpf', 'birth_date'
 ]);
 const PROFILE_FIELDS = new Set([
-  'name', 'phone', 'city', 'state', 'address', 'profession', 'avatar_url'
+  'name', 'phone', 'city', 'state', 'address', 'profession', 'birth_date'
 ]);
 
 function isRecord(value) {
@@ -170,7 +170,7 @@ function validateResend(body) {
 function validateProfile(body, { administrative = false } = {}) {
   requireBody(body);
   rejectUnknown(body, administrative
-    ? new Set([...PROFILE_FIELDS, 'email', 'cpf', 'birth_date'])
+    ? new Set([...PROFILE_FIELDS, 'email', 'cpf', 'avatar_url'])
     : PROFILE_FIELDS);
   const errors = {};
   const value = {};
@@ -240,7 +240,47 @@ function validateMfa(body, action) {
   return finish(errors, value);
 }
 
+function validateAccountAction(body, action) {
+    requireBody(body);
+    const fields = {
+        password: ['currentPassword', 'newPassword', 'confirmPassword'],
+        email: ['email', 'method', 'password'],
+        code: ['challengeId', 'code'],
+        cancel: ['challengeId']
+    }[action];
+    rejectUnknown(body, new Set(fields));
+    const errors = {};
+    const value = {};
+    for (const field of fields) value[field] = typeof body[field] === 'string' ? body[field] : '';
+
+    if (action === 'password') {
+        if (!value.currentPassword || value.currentPassword.length > 128) {
+            errors.currentPassword = 'Informe a senha atual.';
+        }
+        const password = value.newPassword;
+        if (password.length < 12 || password.length > 128 || !/[a-z]/u.test(password) ||
+            !/[A-Z]/u.test(password) || !/[0-9]/u.test(password) || !/[^A-Za-z0-9]/u.test(password)) {
+            errors.newPassword = 'Use de 12 a 128 caracteres, incluindo maiúscula, minúscula, número e símbolo.';
+        }
+        if (password === value.currentPassword) errors.newPassword = 'Escolha uma senha diferente da atual.';
+        if (value.confirmPassword !== password) errors.confirmPassword = 'A confirmação deve ser igual à nova senha.';
+    }
+    if (action === 'email') {
+        value.email = normalizeEmail(body.email, errors);
+        if (!['EMAIL', 'TOTP'].includes(value.method)) errors.method = 'Escolha e-mail ou aplicativo autenticador.';
+        if (!value.password || value.password.length > 128) errors.password = 'Informe a senha atual.';
+    }
+    if (action === 'code' || action === 'cancel') {
+        if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iu.test(value.challengeId)) {
+            errors.challengeId = 'Inicie novamente a alteração de e-mail.';
+        }
+        if (action === 'code' && !/^[0-9]{6}$/u.test(value.code)) errors.code = 'Informe um código de seis dígitos.';
+    }
+    return finish(errors, value);
+}
+
 module.exports = {
+  validateAccountAction,
   validateMfa,
   validateRegistration,
   validateLogin,
