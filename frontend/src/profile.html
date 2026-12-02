@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Painel do cliente RustikCG.">
     <title>Meu Perfil | RustikCG</title>
-    <link rel="stylesheet" href="assets/css/style.css?v=sidebar-avatar">
+    <link rel="stylesheet" href="assets/css/style.css?v=profile-documents">
     <link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=Staatliches&family=Roboto+Mono:wght@400;700&display=swap" rel="stylesheet">
 </head>
 <body class="internal-page profile-page">
@@ -70,13 +70,21 @@
                         <span class="sidebar-icon" aria-hidden="true">●</span>
                         <span>PERFIL</span>
                     </button>
+                    <button class="sidebar-item" type="button" data-panel="reservationsPanel">
+                        <span class="sidebar-icon" aria-hidden="true">▦</span>
+                        Reservas
+                    </button>
+                    <button class="sidebar-item" type="button" data-panel="pendingPanel">
+                        <span class="sidebar-icon" aria-hidden="true">!</span>
+                        <span>Pendências</span>
+                    </button>
+                    <button class="sidebar-item" type="button" data-panel="documentsPanel">
+                        <span class="sidebar-icon" aria-hidden="true">▤</span>
+                        Documentos
+                    </button>
                     <button class="sidebar-item" type="button" data-panel="settingsPanel">
                         <span class="sidebar-icon" aria-hidden="true">⚙</span>
                         <span>CONFIGURAÇÕES</span>
-                    </button>
-                    <button class="sidebar-item" type="button" data-panel="historyPanel">
-                        <span class="sidebar-icon" aria-hidden="true">▤</span>
-                        <span>HISTÓRICO</span>
                     </button>
                     <a class="sidebar-item sidebar-logout" href="login.html" id="logoutButton">
                         <span class="sidebar-icon" aria-hidden="true">↪</span>
@@ -223,6 +231,112 @@
                     </section>
                 </div>
 
+                <div class="dashboard-panel" id="documentsPanel">
+                    <div class="panel-section-heading"><h2>Documentos</h2></div>
+                    <p class="document-intro">Anexe um arquivo por tipo. Para substituí-lo, escolha outro no mesmo campo. Nesta demonstração, os anexos ficam disponíveis até recarregar a página.</p>
+                    <fieldset class="booking-grid"><legend>Documentos do titular</legend>
+                        <div class="document-slot">
+                            <label for="document-identity">Documento de identificação (RG ou CNH)</label>
+                            <small id="rule-identity">Obrigatório para realizar uma reserva.</small>
+                            <input id="document-identity" type="file" data-document="identity" aria-describedby="rule-identity current-identity">
+                            <small id="current-identity" role="status">Nenhum arquivo anexado.</small>
+                            <button type="button" class="btn-outline-rustik" id="remove-identity" aria-label="Remover documento de identificação" hidden>Remover documento</button>
+                        </div>
+                        <div class="document-slot">
+                            <label for="document-residence">Comprovante de residência</label>
+                            <small id="rule-residence">Obrigatório para realizar uma reserva.</small>
+                            <input id="document-residence" type="file" data-document="residence" aria-describedby="rule-residence current-residence">
+                            <small id="current-residence" role="status">Nenhum arquivo anexado.</small>
+                            <button type="button" class="btn-outline-rustik" id="remove-residence" aria-label="Remover comprovante de residência" hidden>Remover documento</button>
+                        </div>
+                    </fieldset>
+                    <fieldset class="booking-grid"><legend>Documentos da empresa</legend>
+                        <div class="document-slot">
+                            <label for="document-registration">Comprovante de inscrição no CNPJ</label>
+                            <small id="rule-registration">Obrigatório para reservas em nome da empresa.</small>
+                            <input id="document-registration" type="file" data-document="registration" aria-describedby="rule-registration current-registration">
+                            <small id="current-registration" role="status">Nenhum arquivo anexado.</small>
+                            <button type="button" class="btn-outline-rustik" id="remove-registration" aria-label="Remover comprovante de inscrição no CNPJ" hidden>Remover documento</button>
+                        </div>
+                        <div class="document-slot">
+                            <label for="document-qsa">Quadro de Sócios e Administradores (QSA)</label>
+                            <small id="rule-qsa">Obrigatório para empresas, exceto MEI ou empresário individual (EI).</small>
+                            <input id="document-qsa" type="file" data-document="qsa" aria-describedby="rule-qsa current-qsa">
+                            <small id="current-qsa" role="status">Nenhum arquivo anexado.</small>
+                            <button type="button" class="btn-outline-rustik" id="remove-qsa" aria-label="Remover QSA" hidden>Remover documento</button>
+                        </div>
+                    </fieldset>
+                </div>
+
+                <div class="dashboard-panel" id="reservationsPanel">
+                    <div id="bookingDirectory">
+                    <div class="panel-section-heading">
+                        <div><h2>Reservas</h2>
+                        <p>Reservas de exemplo para demonstração.</p></div>
+                        <button id="newReservation" class="booking-primary" type="button" disabled>NOVO</button>
+                    </div>
+                    <div id="reservationList"></div>
+                    <nav class="reservation-pages" aria-label="Paginação de reservas">
+                        <button id="previousReservations" type="button" disabled>Anterior</button>
+                        <span id="reservationPage" role="status"></span>
+                        <button id="nextReservations" type="button" disabled>Próxima</button>
+                    </nav>
+                    </div>
+                    <form id="bookingForm" hidden>
+                        <div class="panel-section-heading">
+                            <h2 tabindex="-1" id="bookingHeading">Nova reserva</h2>
+                            <button type="button" class="btn-outline-rustik" id="backToBookings">Voltar às reservas</button>
+                        </div>
+                        <fieldset class="booking-grid"><legend>Dados do titular</legend>
+                            <label>Nome completo<input id="bookingName" readonly></label>
+                            <label>CPF<input id="bookingCpf" readonly></label>
+                            <label>Idade<input id="bookingAge" readonly></label>
+                            <label>Ocupação profissional<input id="bookingProfession" readonly></label>
+                            <label>Logradouro<input id="bookingAddress" readonly></label>
+                            <label>Número<input id="bookingNumber" readonly></label>
+                            <label>Estado (UF)<input id="bookingState" readonly></label>
+                            <label>Município<input id="bookingCity" readonly></label>
+                        </fieldset>
+                        <fieldset class="booking-grid"><legend>Titularidade</legend>
+                            <label>Reserva em nome de pessoa jurídica?
+                                <select name="company"><option value="no">Não</option><option value="yes">Sim</option></select>
+                            </label>
+                            <fieldset id="companyFields" class="booking-grid" hidden disabled><legend>Dados da empresa</legend>
+                                <label>CNPJ<input name="cnpj" required maxlength="18" pattern="[A-Za-z0-9]{2}[.]?[A-Za-z0-9]{3}[.]?[A-Za-z0-9]{3}/?[A-Za-z0-9]{4}-?[0-9]{2}" placeholder="00.000.000/0001-00"></label>
+                                <label>Tipo de empresa<select name="companyType" required>
+                                    <option value="">Selecione</option><option value="mei">Microempreendedor individual (MEI)</option>
+                                    <option value="individual">Empresário individual</option><option value="other">Outro</option>
+                                </select></label>
+                                <label>Comprovante de inscrição no CNPJ<input name="registration" type="file" required><small data-existing="registration"></small></label>
+                                <label>Quadro de Sócios e Administradores (QSA)<small id="qsaRequirement"></small><input name="qsa" type="file"><small data-existing="qsa"></small></label>
+                            </fieldset>
+                        </fieldset>
+                        <fieldset class="booking-grid"><legend>Documentos do titular</legend>
+                            <label>Documento de identificação (CNH ou RG)<input name="identity" type="file" required><small data-existing="identity"></small></label>
+                            <label>Comprovante de residência<input name="residence" type="file" required><small data-existing="residence"></small></label>
+                        </fieldset>
+                        <fieldset class="booking-grid"><legend>Convidados</legend>
+                            <label>Quantidade média de convidados<input name="guests" type="number" min="1" step="1" required></label>
+                            <div id="capacityNotice" hidden>
+                                <p role="alert">O espaço não comporta mais de 60 pessoas.</p>
+                                <label><input name="capacityAcknowledged" type="checkbox"> Estou ciente de que o limite permitido é de 60 pessoas.</label>
+                            </div>
+                        </fieldset>
+                        <fieldset class="booking-grid"><legend>Datas da reserva</legend>
+                            <label>Selecionar diária<input type="date" id="bookingDay"></label>
+                            <button type="button" class="btn-outline-rustik" id="addBookingDay">Adicionar data</button>
+                            <div id="selectedDays" aria-label="Diárias selecionadas"></div>
+                        </fieldset>
+                        <fieldset class="booking-grid"><legend>Pagamento via Pix</legend>
+                            <label>Cupom de desconto<input name="coupon" maxlength="40" placeholder="Código do cupom"><small>Experimente DEMO10 para simular 10% de desconto.</small></label>
+                            <div id="bookingQuote" role="status"></div>
+                            <figure class="booking-qr"><img width="144" height="144" alt="QR Code demonstrativo do Pix" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAcIAAAHCAQAAAABUY/ToAAADcElEQVR4nO2cXYrjMBCEq9eGeZRvkKM4N9gjDTnS3sA+yhxgwXoM2NQ+SC1LziwLQ4bJZKshIX8fcqDoX8lGfMzmHx8EAZEiRYoUKVKkyMcjLVsPO0czAJulV7OZ2Tn2AKL/6vzFVyvyIcmRJLkAQCAxDwAvJ9Jel45AWAGgI0myJb/iakU+JBmLf4lmQOyB8a0H5mEzXoYtfWtm/f3WFPkcZH94z/lEGABg/nk1IPzuDaGj3W9Nkc9FHjVk47L1BLb0BfPjrmuKfC7SNRQIIAKcDQDiACC+0BB+9xgngIitnL7X/xT5eSTqNBkdMS5/ffJfjSQ5fa//KfLzyD1kIb+KW6rtgXA1zqcVmE9Xy67qHmuKfC4y+6GRq38QmEv45HgCkx/iFPwz+SGRjVWxbOQKTq6hSkjjUn4X1vRKGhJZrNIL0JGTJ0VJTRMAf/Ieo/yQyMbc3XTkFFaQS5c61rtoyKXLCuPSSUMiD5YjU1iRyi+gY86C6J+VbCknRdKQyNp2DeVUaAFS2pP90JreZkmVyCcNiXSrc+oFJbF25eQIBngYW1WXiTxY9irYK6/8tPshT4ockYZENlbl1JVK9h0fRVK1M5KGRFa2l+s57VlK+VX0QuZ8KFdt0pDI2moNAfACvx2k7Z1FyA+JPJrXZU0qdLDJm49VF1saEunmmfRa3rYlGW8HHvJDIhurYlTuCsF7QUsJbVxdXFA+JPJoeyxLdVnZK5Rr+wXYCzb1qUW+Y3Xaswe0pStNIuRabU+K5IdENubll4/K8nbFrinTmtAmPySytdsSfi0hy7tCE4C6hSQNiXyHDCQQe9g59rDXtx7pkNlsL7RXrgCiWVLT11+tyEci87mOcQKAsADz0K1A3IyI3Wrjr8GYjnkAAGLvm6+/1/8U+XlkmZflQiyPNOgtx2pyVkyxTGRjh5Z0rsaqTLpsxy/tRdVlIm/J/b4f6bx9OUvGy7D5KemYcyQ732VNkc9C1uOLMq1P4/nSY9yrMd8kKz8ksrJmIrYPPHz72YTmiKs0JPLf5PiWo5Wd4wsx8mp5moaO6X4yd19T5FORvAwdOYWrYR42Mxv8iylcra7QHuFqRT4SWWZjCFfzU0KAh7HNvOVodiA/vqbI5yBv7vtRDnJ4Me/pdJ6XKR8SeTDTPc5FihQpUqRIkf85+QdfiZzkYnkXnQAAAABJRU5ErkJggg=="><figcaption>QR Code ilustrativo, sem cobrança.</figcaption></figure>
+                        </fieldset>
+                        <button class="booking-primary" type="submit">Reservar</button>
+                        <p id="bookingFeedback" role="status"></p>
+                    </form>
+                </div>
+
                 <div class="dashboard-panel" id="settingsPanel">
                     <div class="panel-section-heading">
                         <div>
@@ -308,25 +422,9 @@
                     </section>
                 </div>
 
-                <div class="dashboard-panel" id="historyPanel">
-                    <div class="panel-section-heading">
-                        <div>
-                            <span class="eyebrow">// LOCAÇÕES</span>
-                            <h3>HISTÓRICO</h3>
-                        </div>
-                    </div>
-                    <div class="history-list">
-                        <article class="history-item">
-                            <div class="history-date"><strong>18</strong><span>JUL 2026</span></div>
-                            <div><h4>ANIVERSÁRIO — EVENTO PARTICULAR</h4><p>Período: 16:00 às 22:00 · 38 convidados</p></div>
-                            <span class="history-badge completed">CONCLUÍDO</span>
-                        </article>
-                        <article class="history-item">
-                            <div class="history-date"><strong>12</strong><span>SET 2026</span></div>
-                            <div><h4>CONFRATERNIZAÇÃO</h4><p>Período: 15:00 às 22:00 · 45 convidados</p></div>
-                            <span class="history-badge scheduled">AGENDADO</span>
-                        </article>
-                    </div>
+                <div class="dashboard-panel" id="pendingPanel">
+                    <div class="panel-section-heading"><h2>Pendências</h2></div>
+                    <p>Nenhuma pendência listada.</p>
                 </div>
             </section>
         </div>
@@ -356,6 +454,6 @@
     <script src="assets/js/script.js?v=account-settings"></script>
     <script src="assets/js/header-auth.js?v=account-settings"></script>
     <script src="assets/js/mfa-settings.js?v=profile-edit-controls"></script>
-    <script src="assets/js/profile.js?v=avatar-edit-help"></script>
+    <script src="assets/js/profile.js?v=document-removal"></script>
 </body>
 </html>
