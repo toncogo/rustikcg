@@ -72,7 +72,7 @@ function requireAdminSession(auth) {
     }
 }
 
-async function withAdminTarget(auth, userId, work) {
+async function withAdmin(auth, work) {
     requireAdminSession(auth);
     return withTransaction(async (client) => {
         // Serialize admin mutations so an operator cannot lose access mid-operation.
@@ -87,6 +87,12 @@ async function withAdminTarget(auth, userId, work) {
             throw new HttpError(403, 'ADMIN_REQUIRED', 'A sessão administrativa não está mais disponível.');
         }
 
+        return work(client);
+    });
+}
+
+async function withAdminTarget(auth, userId, work) {
+    return withAdmin(auth, async (client) => {
         const { rows: [target] } = await client.query(
             `SELECT ${USER_COLUMNS}, ${ADMIN_MFA_SQL} AS mfa_enabled
              FROM users u WHERE u.id = $1 FOR UPDATE`, [userId]
@@ -162,4 +168,4 @@ async function remove(auth, userId) {
     await discardAvatar(avatarUrl);
 }
 
-module.exports = { list, get, updateProfile, updateAccess, remove };
+module.exports = { withAdmin, list, get, updateProfile, updateAccess, remove };

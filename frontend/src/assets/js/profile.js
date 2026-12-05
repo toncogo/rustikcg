@@ -15,6 +15,95 @@
   let busy = false;
   let challenge = null;
   let emailStage = 'old';
+  const phone = byId('phone');
+  const birth = byId('birthDate');
+  const phoneMask = '(##) 9####-####';
+  const birthMask = '##/##/####';
+
+  function masked(digits, mask) {
+    if (!digits) return '';
+    let result = '';
+    let index = 0;
+    for (const slot of mask) {
+      if (slot === '#' && index === digits.length) break;
+      result += slot === '#' ? digits[index++] : slot;
+    }
+    return result;
+  }
+
+  function nationalDigits(value) {
+    return value.replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
+  }
+
+  function phoneDigits(value) {
+    const digits = nationalDigits(value);
+    if (/^\(\d{2}\) 9/.test(value) && !/^\(\d{2}\) \d{4}-\d{4}$/.test(value)) {
+      return digits.slice(0, 2) + digits.slice(3);
+    }
+    return digits.replace(/^(\d{2})9(\d{8})$/, '$1$2');
+  }
+
+  function displayPhone(value) {
+    const national = nationalDigits(value);
+    return /^\d{2}9\d{8}$/.test(national) ? masked(phoneDigits(value), phoneMask) : value;
+  }
+
+  function displayBirth(value) {
+    return value.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2/$1');
+  }
+
+  function isoBirth() {
+    const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(birth.value);
+    if (!match) return '';
+    const iso = match[3] + '-' + match[2] + '-' + match[1];
+    const date = new Date(iso + 'T00:00:00Z');
+    const now = new Date();
+    const today = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+    return match[3] !== '0000' && date <= today && date.toISOString().slice(0, 10) === iso ? iso : '';
+  }
+
+  function bindMask(input, mask, parse, validate) {
+    const slots = Array.from(mask, (char, index) => char === '#' ? index : -1).filter(index => index >= 0);
+    function canEditSlots() {
+      return input.value === masked(parse(input.value), mask) ||
+        (input.selectionStart === 0 && input.selectionEnd === input.value.length);
+    }
+    function edit(text, deletion) {
+      const value = input.value;
+      let start = slots.filter(pos => pos < input.selectionStart).length;
+      let end = slots.filter(pos => pos < input.selectionEnd).length;
+      const digits = slots.map(pos => value[pos] || '').join('').replace(/\D/g, '');
+      if (deletion && start === end) {
+        if (deletion === 'deleteContentBackward') start = Math.max(0, start - 1);
+        else end++;
+      }
+      const inserted = parse(text).slice(0, slots.length - digits.length + end - start);
+      input.value = masked(digits.slice(0, start) + inserted + digits.slice(end), mask);
+      const cursor = slots[start + inserted.length] ?? input.value.length;
+      input.setSelectionRange(cursor, cursor);
+      validate();
+    }
+    input.addEventListener('beforeinput', event => {
+      if (!event.cancelable || event.isComposing || !canEditSlots()) return;
+      if (event.inputType === 'insertText') {
+        event.preventDefault();
+        if (/\d/.test(event.data || '')) edit(event.data);
+      } else if (['deleteContentBackward', 'deleteContentForward'].includes(event.inputType)) {
+        event.preventDefault();
+        edit('', event.inputType);
+      }
+    });
+    input.addEventListener('paste', event => {
+      if (!event.clipboardData || !canEditSlots()) return;
+      event.preventDefault();
+      const text = event.clipboardData.getData('text');
+      if (/\d/.test(text)) edit(text, false);
+    });
+    input.addEventListener('input', () => {
+      input.value = masked(parse(input.value), mask);
+      validate();
+    });
+  }
 
   function formatDate(value, includeTime) {
     const date = new Date(value);
@@ -35,7 +124,15 @@
   }
 
   function updateAge() {
-    byId('age').value = formatAge(byId('birthDate').value);
+    const iso = isoBirth();
+    birth.setCustomValidity(birth.value && !iso ? 'Informe uma data válida em DD/MM/AAAA, até hoje.' : '');
+    byId('age').value = formatAge(iso);
+  }
+
+  function validatePhone() {
+    const original = displayPhone(user?.phone || '');
+    phone.setCustomValidity(phone.value !== original && !/^\(\d{2}\) 9\d{4}-\d{4}$/.test(phone.value)
+      ? 'Informe os dois dígitos do DDD e os oito dígitos após o 9.' : '');
   }
 
   function syncControls() {
@@ -67,282 +164,14 @@
     return /^\/api\/users\/me\/avatar\/[0-9a-f-]{36}\.webp$/u.test(user?.avatar_url || '');
   }
 
-  // Example bookings in reverse creation order for the current profile.
-  const exampleReservations = [
-    { id: 106, days: ['2026-12-12'], guests: 30, attachments: { identity: 'CNH', residence: 'Comprovante de residência' }, awaitingSignature: true, dates: '12/12/2026', paid: 0, status: 'Pendente' },
-    { id: 105, dates: '05/12/2026 — 06/12/2026 (2 diárias)', paid: 1200, status: 'Confirmado' },
-    { id: 104, dates: '28/11/2026', paid: 600, status: 'Cancelado' },
-    { id: 103, dates: '26/10/2026 — 27/10/2026 (2 diárias)', paid: 1200, status: 'Concluído' },
-    { id: 102, dates: '03/10/2026 e 10/10/2026 (2 diárias)', paid: 1200, status: 'Concluído' },
-    { id: 101, dates: '19/09/2026', paid: 600, status: 'Concluído' }
-  ];
-  const reservationPageSize = 5;
-  let reservationPage = 0;
-
-  function reservationField(label, value) {
-    const field = document.createElement('div');
-    const heading = document.createElement('small');
-    const content = document.createElement('strong');
-    heading.textContent = label;
-    content.textContent = value;
-    field.append(heading, content);
-    return field;
-  }
-
-  function reservationCard(booking) {
-    const card = document.createElement('details');
-    card.className = 'reservation-card';
-    const summary = document.createElement('summary');
-    const title = document.createElement('strong');
-    title.textContent = 'Reserva #' + booking.id;
-    const status = document.createElement('span');
-    status.className = 'reservation-status';
-    status.dataset.status = booking.status;
-    status.textContent = booking.status;
-    const tenant = reservationField('Locatário', user.name);
-    tenant.className = 'reservation-tenant';
-    const total = booking.paid.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-    summary.append(title, status, tenant, reservationField('Data', booking.dates), reservationField('Total pago', total));
-    const hint = document.createElement('span');
-    hint.className = 'reservation-hint';
-    const updateHint = () => {
-      hint.textContent = card.open ? 'Recolher detalhes ▴' : 'Clique para ver mais informações ▾';
-    };
-    updateHint();
-    card.addEventListener('toggle', updateHint);
-    summary.append(hint);
-
-    const documents = document.createElement('section');
-    documents.className = 'reservation-documents';
-    const heading = document.createElement('h3');
-    heading.textContent = 'Detalhes da reserva #' + booking.id;
-    documents.append(heading);
-    const pending = booking.awaitingSignature === true;
-    documents.append(
-      reservationField('Documentos pessoais', booking.attachments ? Object.values(booking.attachments).join(' · ') : 'CNH · Comprovante de residência'),
-      reservationField('Contrato de locação', pending ? 'Aguardando assinatura' : 'Contrato assinado'),
-      reservationField('Comprovantes de pagamento', booking.paid === 0 ? 'Nenhum comprovante' : 'Comprovante de transferência'),
-      reservationField('Recibos', booking.paid === 0 ? 'Nenhum recibo' : 'Recibo de locação'),
-      reservationField('Notas fiscais', 'Nenhuma nota fiscal')
-    );
-    if (booking.status === 'Cancelado' && !pending) documents.append(reservationField('Distrato', 'Distrato de locação'));
-    if (booking.status === 'Pendente') {
-      const edit = document.createElement('button');
-      edit.type = 'button';
-      edit.className = 'booking-primary';
-      edit.textContent = 'Editar reserva';
-      edit.addEventListener('click', () => openReservation(booking));
-      documents.append(edit);
-    }
-    if (['Pendente', 'Confirmado'].includes(booking.status)) {
-      const cancel = document.createElement('button');
-      cancel.type = 'button';
-      cancel.className = 'reservation-cancel';
-      cancel.textContent = 'Cancelar reserva';
-      cancel.addEventListener('click', () => {
-        booking.status = 'Cancelado';
-        const updated = reservationCard(booking);
-        updated.open = true;
-        card.replaceWith(updated);
-        updated.querySelector('summary').focus();
-      });
-      documents.append(cancel);
-    }
-    card.append(summary, documents);
-    return card;
-  }
-
-  function renderReservations() {
-    const start = reservationPage * reservationPageSize;
-    const pages = Math.ceil(exampleReservations.length / reservationPageSize);
-    byId('reservationList').replaceChildren(...exampleReservations.slice(start, start + reservationPageSize).map(reservationCard));
-    byId('reservationPage').textContent = 'Página ' + (reservationPage + 1) + ' de ' + pages;
-    byId('previousReservations').disabled = reservationPage === 0;
-    byId('nextReservations').disabled = reservationPage + 1 >= pages;
-  }
-
-  byId('previousReservations').addEventListener('click', () => {
-    reservationPage--;
-    renderReservations();
-  });
-  byId('nextReservations').addEventListener('click', () => {
-    reservationPage++;
-    renderReservations();
-  });
-
-  const bookingForm = byId('bookingForm');
-  const bookingInputs = bookingForm.elements;
-
-  const dailyRate = 600;
-  const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
-  let editingBooking = null;
-  let selectedDays = new Set();
-
-  function displayDay(day) {
-    return day.split('-').reverse().join('/');
-  }
-
-  function updateQuote() {
-    const subtotal = selectedDays.size * dailyRate;
-    const coupon = bookingInputs.coupon.value.trim().toUpperCase();
-    const discount = coupon === 'DEMO10' ? subtotal * 0.1 : 0;
-    bookingInputs.coupon.setCustomValidity(coupon && coupon !== 'DEMO10' ? 'Cupom não reconhecido.' : '');
-    byId('bookingQuote').textContent = selectedDays.size + ' diária(s) × ' + currency.format(dailyRate) +
-      ' (demonstrativo) · Desconto: ' + currency.format(discount) + ' · Total: ' + currency.format(subtotal - discount);
-  }
-
-  function renderDays() {
-    const list = byId('selectedDays');
-    list.replaceChildren();
-    for (const day of [...selectedDays].sort()) {
-      const remove = document.createElement('button');
-      remove.type = 'button';
-      remove.textContent = displayDay(day) + ' ×';
-      remove.setAttribute('aria-label', 'Remover ' + displayDay(day));
-      remove.addEventListener('click', () => {
-        selectedDays.delete(day);
-        renderDays();
-        byId('bookingDay').focus();
-      });
-      list.append(remove);
-    }
-    updateQuote();
-  }
-
-  function openReservation(booking) {
-    editingBooking = booking;
-    selectedDays = new Set(booking?.days || []);
-    for (const key of ['guests', 'cnpj', 'companyType', 'coupon']) bookingInputs[key].value = booking?.[key] || '';
-    bookingInputs.company.value = booking?.company || 'no';
-    bookingInputs.company.disabled = Boolean(booking);
-    bookingInputs.companyType.disabled = Boolean(booking);
-    bookingInputs.cnpj.readOnly = Boolean(booking);
-    bookingInputs.capacityAcknowledged.checked = Boolean(booking?.capacityAcknowledged);
-    byId('bookingDay').value = '';
-    for (const field of bookingForm.querySelectorAll('[type="file"]')) field.value = '';
-    byId('bookingHeading').textContent = booking ? 'Editar reserva #' + booking.id : 'Nova reserva';
-    bookingForm.querySelector('[type="submit"]').textContent = booking ? 'Salvar alterações' : 'Reservar';
-    updateBookingRequirements();
-    renderDays();
-    showBookingForm(true);
-  }
-
-  byId('addBookingDay').addEventListener('click', () => {
-    const field = byId('bookingDay');
-    if (!field.value) {
-      field.setCustomValidity('Selecione uma data no calendário.');
-      field.reportValidity();
-      field.setCustomValidity('');
-      return;
-    }
-    selectedDays.add(field.value);
-    field.value = '';
-    renderDays();
-  });
-  bookingInputs.coupon.addEventListener('input', updateQuote);
-
-  function showBookingForm(open) {
-    bookingForm.hidden = !open;
-    byId('bookingDirectory').hidden = open;
-    byId(open ? 'bookingHeading' : 'newReservation').focus();
-  }
-
-  const profileDocuments = new Map();
-
-  function setProfileDocument(key, file) {
-    if (file) profileDocuments.set(key, file);
-    else profileDocuments.delete(key);
-    byId('current-' + key).textContent = file ? 'Arquivo atual: ' + file.name : 'Nenhum arquivo anexado.';
-    byId('remove-' + key).hidden = !file;
-  }
-
-  for (const input of byId('documentsPanel').querySelectorAll('[data-document]')) {
-    const key = input.dataset.document;
-    byId('remove-' + key).addEventListener('click', () => {
-      setProfileDocument(key, null);
-      updateBookingRequirements();
-      input.focus();
-    });
-    input.addEventListener('change', () => {
-      const file = input.files[0];
-      if (!file) return;
-      setProfileDocument(key, file);
-      input.value = '';
-      updateBookingRequirements();
-    });
-  }
-
-  function updateBookingRequirements() {
-    const company = bookingInputs.company.value === 'yes';
-    byId('companyFields').hidden = !company;
-    byId('companyFields').disabled = !company;
-    const needsQsa = bookingInputs.companyType.value === 'other';
-    for (const note of bookingForm.querySelectorAll('[data-existing]')) {
-      const key = note.dataset.existing;
-      const existing = editingBooking?.attachments?.[key] || profileDocuments.get(key)?.name;
-      note.textContent = existing ? 'Anexo atual: ' + existing : '';
-      bookingInputs[key].required = !existing && (key !== 'qsa' || (company && needsQsa));
-    }
-    byId('qsaRequirement').textContent = needsQsa ? 'Obrigatório' : 'Obrigatório, exceto para MEI ou empresário individual';
-    const exceedsCapacity = bookingInputs.guests.valueAsNumber > 60;
-    byId('capacityNotice').hidden = !exceedsCapacity;
-    bookingInputs.capacityAcknowledged.required = exceedsCapacity;
-    if (!exceedsCapacity) bookingInputs.capacityAcknowledged.checked = false;
-    byId('bookingFeedback').textContent = '';
-  }
-
-  byId('newReservation').addEventListener('click', () => openReservation(null));
-  byId('backToBookings').addEventListener('click', () => showBookingForm(false));
-  document.querySelector('[data-panel="reservationsPanel"]').addEventListener('click', () => showBookingForm(false));
-  bookingForm.addEventListener('input', updateBookingRequirements);
-  bookingForm.addEventListener('submit', (event) => {
-    event.preventDefault();
-    if (byId('bookingDay').value) {
-      selectedDays.add(byId('bookingDay').value);
-      byId('bookingDay').value = '';
-      renderDays();
-    }
-    if (!selectedDays.size) {
-      byId('bookingFeedback').textContent = 'Selecione pelo menos uma data.';
-      byId('bookingDay').focus();
-      return;
-    }
-    if (editingBooking && editingBooking.status !== 'Pendente') return;
-    const booking = editingBooking || { id: exampleReservations[0].id + 1, status: 'Pendente', paid: 0, awaitingSignature: true };
-    booking.days = [...selectedDays].sort();
-    booking.dates = booking.days.map(displayDay).join(', ') + (booking.days.length > 1 ? ' (' + booking.days.length + ' diárias)' : '');
-    for (const key of ['guests', 'coupon']) booking[key] = bookingInputs[key].value;
-    if (!editingBooking) {
-      booking.company = bookingInputs.company.value;
-      const company = booking.company === 'yes';
-      booking.companyType = company ? bookingInputs.companyType.value : '';
-      booking.cnpj = company ? bookingInputs.cnpj.value : '';
-    }
-    booking.capacityAcknowledged = bookingInputs.capacityAcknowledged.checked;
-    const attachments = {};
-    for (const field of bookingForm.querySelectorAll('[type="file"]:enabled')) {
-      const file = field.files[0];
-      if (file) setProfileDocument(field.name, file);
-      const filename = file?.name || booking.attachments?.[field.name] || profileDocuments.get(field.name)?.name;
-      if (filename) attachments[field.name] = filename;
-    }
-    booking.attachments = attachments;
-    if (!editingBooking) {
-      exampleReservations.unshift(booking);
-      reservationPage = 0;
-    }
-    renderReservations();
-    showBookingForm(false);
-  });
-  updateBookingRequirements();
-
   function renderProfile(nextUser, { preserveEdits = false } = {}) {
     user = nextUser;
-    renderReservations();
-    if (!preserveEdits) editable.forEach((field) => { field.value = user[field.name] || ''; });
-    const now = new Date();
-    byId('birthDate').max = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') +
-      '-' + String(now.getDate()).padStart(2, '0');
+    if (!preserveEdits) {
+      editable.forEach((field) => { field.value = user[field.name] || ''; });
+      phone.value = displayPhone(phone.value);
+      birth.value = displayBirth(birth.value);
+      validatePhone();
+    }
     byId('cpf').value = user.cpf ? user.cpf.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/u, '$1.$2.$3-$4') : 'Não informado';
     byId('profileEmail').value = user.email;
     byId('profileUserName').textContent = user.name;
@@ -430,12 +259,16 @@
     });
     if (!editing) byId('editProfileButton').focus();
   });
-  byId('birthDate').addEventListener('input', updateAge);
+  bindMask(phone, phoneMask, phoneDigits, validatePhone);
+  bindMask(birth, birthMask, text => displayBirth(text).replace(/\D/g, ''), updateAge);
   byId('reloadProfileButton').addEventListener('click', loadProfile);
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (!editing || !byId('emailChangeSection').hidden) return;
     const body = api.formObject(form);
+    body.birth_date = isoBirth();
+    if (phone.value === displayPhone(user.phone || '')) delete body.phone;
+    else body.phone = '+55 ' + phone.value;
     await runAction(byId('profileFeedback'), async () => {
       const result = await api.request('/api/users/me', { method: 'PUT', body });
       editing = false;

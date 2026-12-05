@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Painel do cliente RustikCG.">
     <title>Meu Perfil | RustikCG</title>
-    <link rel="stylesheet" href="assets/css/style.css?v=profile-documents">
+    <link rel="stylesheet" href="assets/css/style.css?v=attachment-groups">
     <link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=Staatliches&family=Roboto+Mono:wght@400;700&display=swap" rel="stylesheet">
 </head>
 <body class="internal-page profile-page">
@@ -147,11 +147,11 @@
                         </div>
                         <div class="profile-field">
                             <label for="phone">TELEFONE</label>
-                            <input id="phone" name="phone" type="tel" autocomplete="tel" maxlength="30" data-profile-editable required disabled>
+                            <input id="phone" name="phone" type="tel" autocomplete="tel-national" placeholder="(67) 99133-2455" data-profile-editable required disabled>
                         </div>
                         <div class="profile-field">
                             <label for="birthDate">DATA DE NASCIMENTO</label>
-                            <input id="birthDate" name="birth_date" type="date" autocomplete="bday" min="0001-01-01" data-profile-editable required disabled>
+                            <input id="birthDate" name="birth_date" type="text" inputmode="numeric" autocomplete="bday" placeholder="DD/MM/AAAA" data-profile-editable required disabled>
                         </div>
                         <div class="profile-field">
                             <label for="age">IDADE</label>
@@ -233,46 +233,52 @@
 
                 <div class="dashboard-panel" id="documentsPanel">
                     <div class="panel-section-heading"><h2>Documentos</h2></div>
-                    <p class="document-intro">Anexe um arquivo por tipo. Para substituí-lo, escolha outro no mesmo campo. Nesta demonstração, os anexos ficam disponíveis até recarregar a página.</p>
-                    <fieldset class="booking-grid"><legend>Documentos do titular</legend>
-                        <div class="document-slot">
-                            <label for="document-identity">Documento de identificação (RG ou CNH)</label>
-                            <small id="rule-identity">Obrigatório para realizar uma reserva.</small>
-                            <input id="document-identity" type="file" data-document="identity" aria-describedby="rule-identity current-identity">
-                            <small id="current-identity" role="status">Nenhum arquivo anexado.</small>
-                            <button type="button" class="btn-outline-rustik" id="remove-identity" aria-label="Remover documento de identificação" hidden>Remover documento</button>
-                        </div>
-                        <div class="document-slot">
-                            <label for="document-residence">Comprovante de residência</label>
-                            <small id="rule-residence">Obrigatório para realizar uma reserva.</small>
-                            <input id="document-residence" type="file" data-document="residence" aria-describedby="rule-residence current-residence">
-                            <small id="current-residence" role="status">Nenhum arquivo anexado.</small>
-                            <button type="button" class="btn-outline-rustik" id="remove-residence" aria-label="Remover comprovante de residência" hidden>Remover documento</button>
-                        </div>
-                    </fieldset>
-                    <fieldset class="booking-grid"><legend>Documentos da empresa</legend>
-                        <div class="document-slot">
-                            <label for="document-registration">Comprovante de inscrição no CNPJ</label>
-                            <small id="rule-registration">Obrigatório para reservas em nome da empresa.</small>
-                            <input id="document-registration" type="file" data-document="registration" aria-describedby="rule-registration current-registration">
-                            <small id="current-registration" role="status">Nenhum arquivo anexado.</small>
-                            <button type="button" class="btn-outline-rustik" id="remove-registration" aria-label="Remover comprovante de inscrição no CNPJ" hidden>Remover documento</button>
-                        </div>
-                        <div class="document-slot">
-                            <label for="document-qsa">Quadro de Sócios e Administradores (QSA)</label>
-                            <small id="rule-qsa">Obrigatório para empresas, exceto MEI ou empresário individual (EI).</small>
-                            <input id="document-qsa" type="file" data-document="qsa" aria-describedby="rule-qsa current-qsa">
-                            <small id="current-qsa" role="status">Nenhum arquivo anexado.</small>
-                            <button type="button" class="btn-outline-rustik" id="remove-qsa" aria-label="Remover QSA" hidden>Remover documento</button>
-                        </div>
-                    </fieldset>
+                    <div class="profile-documents">
+                        <p class="document-intro">Os arquivos do perfil são usados nas suas reservas. Envie um PDF, JPEG ou PNG de até 5 MB por documento.</p>
+                        <p id="profileDocumentFeedback" role="status" hidden></p>
+                        <section class="profile-document-group" aria-labelledby="holderDocumentsHeading">
+                            <h3 id="holderDocumentsHeading">Documentos do titular</h3>
+                            <div class="profile-document-grid" id="holderDocuments"></div>
+                        </section>
+                        <section class="profile-document-group" aria-labelledby="companyDocumentsHeading">
+                            <h3 id="companyDocumentsHeading">Documentos da empresa</h3>
+                            <label class="profile-document-company" for="profileDocumentCnpj">CNPJ da empresa
+                                <input id="profileDocumentCnpj" maxlength="18" list="documentCompanies" placeholder="Digite ou selecione o CNPJ">
+                            </label>
+                            <datalist id="documentCompanies"></datalist>
+                            <div class="profile-document-grid" id="companyDocuments"></div>
+                        </section>
+                    </div>
+                    <template id="profileDocumentCard">
+                        <article class="document-slot">
+                            <h4></h4>
+                            <p class="document-rule"></p>
+                            <div class="document-preview"></div>
+                            <p class="document-use" hidden>Em uso em reserva pendente ou confirmada. A remoção está bloqueada.</p>
+                            <div class="document-actions">
+                                <input type="file" hidden>
+                                <button class="document-choose" type="button" disabled>Anexar</button>
+                                <button class="document-remove" type="button" hidden>Remover</button>
+                            </div>
+                        </article>
+                    </template>
+                    <dialog id="removeDocumentDialog" class="document-dialog" aria-labelledby="removeDocumentHeading" aria-describedby="removeDocumentPrompt">
+                        <form method="dialog">
+                            <h3 id="removeDocumentHeading">Remover documento?</h3>
+                            <p id="removeDocumentPrompt"></p>
+                            <div class="document-actions">
+                                <button class="document-choose" value="cancel" autofocus>Manter documento</button>
+                                <button class="document-remove" value="remove">Remover</button>
+                            </div>
+                        </form>
+                    </dialog>
                 </div>
 
                 <div class="dashboard-panel" id="reservationsPanel">
                     <div id="bookingDirectory">
                     <div class="panel-section-heading">
                         <div><h2>Reservas</h2>
-                        <p>Reservas de exemplo para demonstração.</p></div>
+                        <p id="directoryFeedback" role="status"></p></div>
                         <button id="newReservation" class="booking-primary" type="button" disabled>NOVO</button>
                     </div>
                     <div id="reservationList"></div>
@@ -316,21 +322,20 @@
                             <label>Comprovante de residência<input name="residence" type="file" required><small data-existing="residence"></small></label>
                         </fieldset>
                         <fieldset class="booking-grid"><legend>Convidados</legend>
-                            <label>Quantidade média de convidados<input name="guests" type="number" min="1" step="1" required></label>
+                            <label>Estimativa de convidados (para conferir a capacidade)<input name="guests" type="number" min="1" step="1" required></label>
                             <div id="capacityNotice" hidden>
                                 <p role="alert">O espaço não comporta mais de 60 pessoas.</p>
                                 <label><input name="capacityAcknowledged" type="checkbox"> Estou ciente de que o limite permitido é de 60 pessoas.</label>
                             </div>
                         </fieldset>
                         <fieldset class="booking-grid"><legend>Datas da reserva</legend>
-                            <label>Selecionar diária<input type="date" id="bookingDay"></label>
-                            <button type="button" class="btn-outline-rustik" id="addBookingDay">Adicionar data</button>
-                            <div id="selectedDays" aria-label="Diárias selecionadas"></div>
+                            <div id="formCalendar" class="cal-wrapper"></div>
+                            <div id="selectedDays" class="selected-days" aria-label="Diárias selecionadas"></div>
+                            <p id="dateFeedback" role="status"></p>
                         </fieldset>
-                        <fieldset class="booking-grid"><legend>Pagamento via Pix</legend>
-                            <label>Cupom de desconto<input name="coupon" maxlength="40" placeholder="Código do cupom"><small>Experimente DEMO10 para simular 10% de desconto.</small></label>
+                        <fieldset class="booking-grid"><legend>Valor da reserva</legend>
+                            <label>Cupom de desconto<input name="coupon" maxlength="40" placeholder="Código do cupom"></label>
                             <div id="bookingQuote" role="status"></div>
-                            <figure class="booking-qr"><img width="144" height="144" alt="QR Code demonstrativo do Pix" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAcIAAAHCAQAAAABUY/ToAAADcElEQVR4nO2cXYrjMBCEq9eGeZRvkKM4N9gjDTnS3sA+yhxgwXoM2NQ+SC1LziwLQ4bJZKshIX8fcqDoX8lGfMzmHx8EAZEiRYoUKVKkyMcjLVsPO0czAJulV7OZ2Tn2AKL/6vzFVyvyIcmRJLkAQCAxDwAvJ9Jel45AWAGgI0myJb/iakU+JBmLf4lmQOyB8a0H5mEzXoYtfWtm/f3WFPkcZH94z/lEGABg/nk1IPzuDaGj3W9Nkc9FHjVk47L1BLb0BfPjrmuKfC7SNRQIIAKcDQDiACC+0BB+9xgngIitnL7X/xT5eSTqNBkdMS5/ffJfjSQ5fa//KfLzyD1kIb+KW6rtgXA1zqcVmE9Xy67qHmuKfC4y+6GRq38QmEv45HgCkx/iFPwz+SGRjVWxbOQKTq6hSkjjUn4X1vRKGhJZrNIL0JGTJ0VJTRMAf/Ieo/yQyMbc3XTkFFaQS5c61rtoyKXLCuPSSUMiD5YjU1iRyi+gY86C6J+VbCknRdKQyNp2DeVUaAFS2pP90JreZkmVyCcNiXSrc+oFJbF25eQIBngYW1WXiTxY9irYK6/8tPshT4ockYZENlbl1JVK9h0fRVK1M5KGRFa2l+s57VlK+VX0QuZ8KFdt0pDI2moNAfACvx2k7Z1FyA+JPJrXZU0qdLDJm49VF1saEunmmfRa3rYlGW8HHvJDIhurYlTuCsF7QUsJbVxdXFA+JPJoeyxLdVnZK5Rr+wXYCzb1qUW+Y3Xaswe0pStNIuRabU+K5IdENubll4/K8nbFrinTmtAmPySytdsSfi0hy7tCE4C6hSQNiXyHDCQQe9g59rDXtx7pkNlsL7RXrgCiWVLT11+tyEci87mOcQKAsADz0K1A3IyI3Wrjr8GYjnkAAGLvm6+/1/8U+XlkmZflQiyPNOgtx2pyVkyxTGRjh5Z0rsaqTLpsxy/tRdVlIm/J/b4f6bx9OUvGy7D5KemYcyQ732VNkc9C1uOLMq1P4/nSY9yrMd8kKz8ksrJmIrYPPHz72YTmiKs0JPLf5PiWo5Wd4wsx8mp5moaO6X4yd19T5FORvAwdOYWrYR42Mxv8iylcra7QHuFqRT4SWWZjCFfzU0KAh7HNvOVodiA/vqbI5yBv7vtRDnJ4Me/pdJ6XKR8SeTDTPc5FihQpUqRIkf85+QdfiZzkYnkXnQAAAABJRU5ErkJggg=="><figcaption>QR Code ilustrativo, sem cobrança.</figcaption></figure>
                         </fieldset>
                         <button class="booking-primary" type="submit">Reservar</button>
                         <p id="bookingFeedback" role="status"></p>
@@ -451,9 +456,11 @@
     </footer>
 
     <script src="assets/js/api.js?v=account-settings"></script>
-    <script src="assets/js/script.js?v=account-settings"></script>
+    <script src="assets/js/script.js?v=calendar-2"></script>
     <script src="assets/js/header-auth.js?v=account-settings"></script>
     <script src="assets/js/mfa-settings.js?v=profile-edit-controls"></script>
-    <script src="assets/js/profile.js?v=document-removal"></script>
+    <script src="assets/js/calendar.js?v=calendar-2"></script>
+    <script src="assets/js/reservations.js?v=attachment-groups"></script>
+    <script src="assets/js/profile.js?v=profile-br-formats"></script>
 </body>
 </html>

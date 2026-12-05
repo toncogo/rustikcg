@@ -4,6 +4,7 @@ const cookieParser = require("cookie-parser");
 
 const healthRoutes = require("./routes/health.routes");
 const authRoutes = require("./routes/auth.routes");
+const reservationRoutes = require("./routes/reservations.routes");
 const userRoutes = require("./routes/users.routes");
 
 const enforceSameOrigin = require("./middlewares/origin.middleware");
@@ -28,6 +29,7 @@ app.use("/api/health", healthRoutes);
 
 // Protege as rotas da API contra requisições de outra origem.
 app.use("/api/auth", enforceSameOrigin, authRoutes);
+app.use("/api/reservations", enforceSameOrigin, reservationRoutes);
 app.use("/api/users", enforceSameOrigin, userRoutes);
 
 // Tratamento de rotas inexistentes e erros deve vir por último.

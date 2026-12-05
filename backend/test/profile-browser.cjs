@@ -92,6 +92,7 @@ async function main() {
         await send('Log.enable');
         await send('Page.enable');
         await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 1000, deviceScaleFactor: 1, mobile: false });
+        await require('./support/calendar-browser.cjs')({ runtime, origin, send, click, evaluate, waitFor, fill });
         await send('Page.navigate', { url: origin + '/fixture-session' });
         await waitFor(() => !document.getElementById('editProfileButton')?.disabled);
         assert.equal(await evaluate(() => document.getElementById('profileUserName').textContent), fixture.input.name);
@@ -197,7 +198,7 @@ async function main() {
         await waitFor(() => !document.getElementById('editProfileButton').hidden && !document.getElementById('editProfileButton').disabled);
         await assertViewingState();
         assert.equal(cspErrors.length, 0, 'No CSP violations');
-        process.stdout.write('Browser checks passed: edit-only controls, avatar changes preserve drafts, 2FA options, profile, age, CPF, phone at 1280/768/390px, password, email, CSP.\n');
+        process.stdout.write('Browser checks passed: synchronized calendars, multi-date login with 2FA, real booking, conflict recovery, edit-only controls, avatar changes preserve drafts, 2FA options, profile, age, CPF, phone at 1280/768/390px, password, email, CSP.\n');
     } finally {
         if (socket) socket.close();
         if (chrome) { chrome.kill(); await once(chrome, 'exit'); }

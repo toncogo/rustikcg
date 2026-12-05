@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>RustikCG | Festas & Eventos</title>
-    <link rel="stylesheet" href="assets/css/style.css">
+    <link rel="stylesheet" href="assets/css/style.css?v=calendar-2">
     <link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=Staatliches&family=Roboto+Mono:wght@400;700&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -89,13 +89,14 @@
 
     <section id="agenda">
         <h2 class="section-title">// AGENDA</h2>
-        <div class="cal-wrapper">
-            <div class="cal-header">
-                <button type="button" class="btn-cal" id="prevMonth">&lt;</button>
-                <div id="monthDisplay"></div>
-                <button type="button" class="btn-cal" id="nextMonth">&gt;</button>
+        <div class="agenda-calendar">
+            <div id="homeCalendar" class="cal-wrapper"></div>
+            <div class="calendar-actions">
+                <label><input type="checkbox" id="multipleDates"> Selecionar várias datas</label>
+                <button type="button" class="booking-primary" id="continueBooking" hidden>Continuar com as datas selecionadas</button>
             </div>
-            <div class="cal-grid" id="calendarGrid"></div>
+            <div id="homeSelection" class="selected-days" aria-label="Datas selecionadas"></div>
+            <p id="agendaFeedback" role="status"></p>
         </div>
     </section>
 
@@ -119,7 +120,9 @@
         </div>
     </footer>
     <script src="assets/js/api.js"></script>
-    <script src="assets/js/script.js"></script>
+    <script src="assets/js/script.js?v=calendar-2"></script>
+    <script src="assets/js/calendar.js?v=calendar-2"></script>
+    <script src="assets/js/agenda.js?v=calendar-2"></script>
     <script src="assets/js/header-auth.js?v=panel-only"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-PROJECT="rustikcg_main"
+PROJECT="rustikcg-wt-reservation"
 
 # 1. Gera o hash Argon2 sem TTY (-T evita \r no final da string)
 HASH=$(docker compose -p "$PROJECT" -f docker-compose.yml -f docker-compose.wt.yml \
