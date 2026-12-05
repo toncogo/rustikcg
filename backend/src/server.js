@@ -2,6 +2,11 @@ const env = require("./config/env");
 const app = require("./app");
 const pool = require("./config/database");
 
+const { startWorker } = require("./services/reservation-archive.service");
+const stopArchiveWorker = startWorker();
+const lifecycle = require("./services/reservation-lifecycle.service");
+const stopLifecycleWorker = lifecycle.startWorker();
+
 const server = app.listen(env.port, "0.0.0.0", () => {
   console.log(`RustikCG API escutando na porta ${env.port}.`);
 });
@@ -43,6 +48,8 @@ async function shutdown(signal) {
 
   console.log(`Encerrando API (${signal}).`);
   clearInterval(tokenCleanupTimer);
+  stopArchiveWorker();
+  stopLifecycleWorker();
 
   // Se o encerramento gracioso não terminar em 10 segundos,
   // o processo será finalizado com erro.

@@ -94,6 +94,7 @@ const env = {
   jwtExpiresIn,
   tokenPepper,
   cookieName: process.env.AUTH_COOKIE_NAME || "rustikcg_session",
+  reservationStoragePath: "/data/reservations",
   avatarStoragePath: process.env.AVATAR_STORAGE_PATH || "/data/avatars",
 
   // `database` mantém compatibilidade com a configuração atual do projeto.
